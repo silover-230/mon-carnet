@@ -122,7 +122,8 @@ function planifierDevoirs(){
 }
 
 function edtLocal(){
-  try { const st = JSON.parse(localStorage.getItem("emploi-du-temps-v1")); return st && st.weeks && st.weeks.paire ? st : null; }
+  // la copie d'ici ne compte que si l'emploi du temps est connecté à son compte ; sinon on prend celle de Hope
+  try { if (!localStorage.getItem("sb-jwrgbjflioysmttcgudf-auth-token")) return null; const st = JSON.parse(localStorage.getItem("emploi-du-temps-v1")); return st && st.weeks && st.weeks.paire ? st : null; }
   catch { return null; }
 }
 const lundiDe = d => { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x; };
@@ -261,7 +262,9 @@ return {
   evals: () => D ? evalsVisibles().filter(e => joursAvant(e.date) >= 0).sort((a, b) => a.date.localeCompare(b.date)) : [],
   devoirs: () => D ? devoirsTous().filter(d => !d.eval && !d.fait_ed && joursAvant(d.date) >= 0).sort((a, b) => a.date.localeCompare(b.date)) : [],
   edtJour: j => D || edtLocal() ? edtJour(j) : null,
+  edtConnecte: () => !!edtLocal(),
   vacances: j => vacancesDu(edtLocal() || {}, j),
+  cocherRelire(){ fait = store.get("hope-fait", {}); REG = regOk(store.get("hope-reglages", null)).t > REG.t ? regOk(store.get("hope-reglages", null)) : REG; },
   estFait, cocher(id, oui){ fait = store.get("hope-fait", {}); if (oui) fait[id] = 1; else delete fait[id]; store.set("hope-fait", fait); },
   commence(){   // coupe les relances du téléphone, comme le bouton « j'ai commencé » de Hope
     const k = "hope-ok-" + iso(auj()); if (!D || !D.ntfy || store.get(k, false)) return;

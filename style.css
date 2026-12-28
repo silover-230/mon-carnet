@@ -75,3 +75,8 @@ h1.l2{white-space:normal}
 #toast{position:absolute;left:50%;bottom:4px;transform:translate(-50%,120px);z-index:6;background:#2f4b4d;color:#fff7ea;border-radius:99px;padding:16px 30px;font-size:20px;font-weight:700;transition:transform .25s;pointer-events:none;max-width:900px}
 #toast.on{transform:translate(-50%,0)}
 @media (prefers-reduced-motion:reduce){#toast{transition:none}}
+#cadre{position:absolute;left:30px;top:34px;width:954px;height:766px;z-index:3;border-radius:24px;overflow:hidden;background:#fdf9f1;display:flex;flex-direction:column}
+#cadre header{display:flex;align-items:center;gap:20px;padding:10px 14px;flex:none}
+#cadre .b{min-height:48px}
+#cadre iframe{flex:1;width:100%;min-height:0;border:0;background:#fdf9f1}
+button.creneau{text-align:left;width:100%}

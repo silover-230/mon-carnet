@@ -111,11 +111,11 @@ P.edt = () => {
   lignes.sort((a, b) => a.d - b.d);
   const dj = Hope.deIso(j), nomJ = d => d.toLocaleDateString("fr-FR", {weekday: "long"}), D0 = 360, DL = 1080;
   return [tete("edt", V.j === 0 ? "Aujourd'hui" : maj1(nomJ(dj)), dj.toLocaleDateString("fr-FR", {weekday: V.j ? undefined : "long", day: "numeric", month: "long"})) +
-    `<div class="col plein defile" id="lj" style="gap:10px;padding:4px 6px 8px 0">${lignes.length ? lignes.map(x => `<div class="creneau ${V.j === 0 && x.d <= m && m < x.f ? "ici" : ""}"><span>${hh(x.d)}</span><div style="--c:${x.c}"><b class="l1">${esc(x.nom)}</b>${x.det ? `<span class="l2">${esc(x.det)}</span>` : ""}</div></div>`).join("") : `<div class="grand" style="margin:auto">Rien de prévu ce jour-là</div>`}</div>`,
+    `<div class="col plein defile" id="lj" style="gap:10px;padding:4px 6px 8px 0">${lignes.length ? lignes.map(x => `<button class="creneau ${V.j === 0 && x.d <= m && m < x.f ? "ici" : ""}" data-a="cadre:edt"><span>${hh(x.d)}</span><div style="--c:${x.c}"><b class="l1">${esc(x.nom)}</b>${x.det ? `<span class="l2">${esc(x.det)}</span>` : ""}</div></button>`).join("") : `<div class="grand" style="margin:auto">Rien de prévu ce jour-là</div>`}</div>`,
   `<section class="boite col plein" style="justify-content:space-between;border-radius:40px"><div><h2 style="font-size:38px">Mes 7 jours</h2><div style="margin-top:6px">Touche un jour pour le voir en grand</div></div>
     <div class="col" style="gap:10px">${js.map((k, i) => { const d = Hope.deIso(k); return `<button class="jour ${i === V.j ? "on" : ""}" aria-pressed="${i === V.j}" data-a="jour:${i}"><b style="width:66px;text-align:left;font-size:19px">${maj1(nomJ(d).slice(0, 3))} ${d.getDate()}</b><span aria-hidden="true" style="position:relative;flex:1;height:30px">${(Hope.edtJour(k) || []).filter(c => c.type !== "d").map(c => { const g = Math.max(0, c.debut - D0), w = Math.min(DL, c.fin - D0) - g; return w > 0 ? `<i style="left:${g / DL * 100}%;width:calc(${w / DL * 100}% - 2px);background:${TYPES[c.type] || TYPES.o}"></i>` : ""; }).join("")}</span></button>`; }).join("")}</div>
     <div style="display:flex;flex-wrap:wrap;gap:4px 16px">${[["Cours", "c"], ["Devoirs", "v"], ["Repas", "r"], ["Libre", "f"], ["Activité", "a"]].map(x => `<span style="display:flex;align-items:center;gap:7px"><span style="width:18px;height:18px;border-radius:6px;background:${TYPES[x[1]]}"></span>${x[0]}</span>`).join("")}</div>
-    <a class="b" href="${LIENS.edt}" target="_blank" rel="noopener">Modifier mon emploi du temps</a></section>`];
+    <button class="b n" data-a="cadre:edt">Modifier mon emploi du temps</button></section>`];
 };
 
 const ligneBloc = b => `<div class="ligne ${Hope.estFait(b.id) ? "fait" : ""}"><button class="coche ${Hope.estFait(b.id) ? "on" : ""}" aria-pressed="${Hope.estFait(b.id)}" aria-label="${esc(b.matiere)} fait" data-a="coche:${esc(b.id)}">${Hope.estFait(b.id) ? "✓" : ""}</button><div style="flex:1;min-width:0"><b class="l1 m" style="display:block;font-size:20px">${esc(b.matiere)}</b><div class="l2">${esc(b.tache)}</div><div class="doux">${esc(b.heure ? hh(enMin(b.heure)) + ", " : "")}${b.minutes} min</div></div>${Hope.estFait(b.id) ? "" : `<button class="b" style="min-height:48px;padding:0 16px;font-size:17px" data-a="go:${esc(b.id)}">Go</button>`}</div>`;
@@ -126,7 +126,7 @@ P.hope = () => {
   return [tete("hope", "Hope", Hope.maj() ? "Mis à jour " + esc(Hope.depuis(Hope.maj())) : "") + `<div class="col plein defile" style="gap:12px;padding:4px 6px 10px 4px"><h2>Aujourd'hui</h2>${auj.length ? auj.map(ligneBloc).join("") : `<div class="grand" style="padding:8px 0 16px">Rien aujourd'hui, profite !</div>`}${apres.length ? `<h2 style="margin-top:10px">Ensuite</h2>${apres.map(b => `<div class="ligne"><div style="flex:1;min-width:0"><b class="l1" style="display:block;font-size:20px">${esc(b.matiere)}</b><div class="l1">${esc(b.tache)}</div><div class="doux">${esc(maj1(Hope.quand(b.date)))}, ${b.minutes} min</div></div></div>`).join("")}` : ""}</div>`,
   `<section class="boite rose2 col" style="flex:1;gap:12px"><h2>Mes évals</h2><div class="col defile plein" style="gap:10px;padding:2px 4px 8px 2px">${ev.length ? ev.map(e => { const n = dans(e.date); return `<div class="ligne"><div style="width:58px;flex:none;text-align:center;line-height:1"><div class="t" style="font-size:${n[1] ? 34 : 22}px">${n[0]}</div>${n[1]}</div><div style="flex:1;min-width:0"><b class="l1" style="display:block;font-size:20px">${esc(e.matiere)}</b><div class="l1">${esc(maj1(Hope.dateLongue(e.date)))}</div></div></div>`; }).join("") : `<div class="grand">Aucune éval en vue</div>`}</div></section>
    <section class="boite miel col" style="flex:1;gap:12px"><h2>À rendre</h2><div class="col defile plein" style="gap:10px;padding:2px 4px 8px 2px">${dv.length ? dv.map(d => `<div class="ligne"><div style="flex:1;min-width:0"><b class="l1" style="display:block;font-size:20px">${esc(d.matiere)}</b><div class="l2">${esc((d.texte || "").split("\n")[0] || "À faire")}</div><div class="doux">Pour ${esc(Hope.quand(d.date))}</div></div></div>`).join("") : `<div class="grand">Rien à rendre</div>`}</div></section>
-   <a class="b" style="flex:none" href="${LIENS.hope}" target="_blank" rel="noopener">Ouvrir Hope en entier</a>`];
+   <button class="b" style="flex:none" data-a="cadre:hope">Ouvrir Hope en entier</button>`];
 };
 
 P.quotidien = () => {
@@ -236,10 +236,26 @@ const F = {
   reglages: () => feuille({titre: "Réglages", texte: `Tout ce que tu écris ici reste sur cette tablette. Fais une copie de temps en temps : si tu supprimes l'appli, tout part avec elle.`, haut: `<div class="col" style="gap:10px"><button type="button" class="b" data-a="copie">Enregistrer une copie</button><label class="b" style="flex-direction:row" tabindex="0">Remettre une copie<input id="remettre" type="file" accept="application/json,.json" style="position:absolute;opacity:0;width:1px;height:1px"></label>${Hope.ok() ? `<button type="button" class="b" data-a="hopemaj">Actualiser Hope</button><button type="button" class="b" data-a="hopeno">Débrancher Hope</button>` : `<button type="button" class="b" data-a="page:hope">Brancher Hope</button>`}</div>`})
 };
 
+/* ---------- mes autres sites, ouverts dans le carnet ---------- */
+const TITRES = {edt: "Emploi du temps", hope: "Hope"};
+let ouvert = null;
+function cadre(n){
+  ouvert = n; const c = $("#cadre"); $("#cadre-titre").textContent = TITRES[n]; c.hidden = false;
+  for (const k in TITRES) { let f = $("#site-" + k);
+    if (k === n && !f) { f = document.createElement("iframe"); f.id = "site-" + k; f.title = TITRES[k]; f.src = LIENS[k]; c.append(f); }
+    if (f) f.hidden = k !== n; }
+}
+function fermerCadre(){ if (!ouvert) return; ouvert = null; $("#cadre").hidden = true; memo.t = 0; if (Hope.ok()) Hope.cocherRelire(); }
+function edtFrais(){   // si l'emploi du temps est connecté : il se met à jour sans se montrer
+  if (ouvert || !Hope.edtConnecte()) return; const f = $("#site-edt");
+  if (f) f.contentWindow.location.reload(); else { cadre("edt"); fermerCadre(); }
+}
+addEventListener("storage", e => { if (e.key !== "emploi-du-temps-v1") return; memo.t = 0; if (!ouvert && !saisie()) rendre(); });
+
 /* ---------- gestes ---------- */
 const bascule = (o, k) => { if (o[k]) delete o[k]; else o[k] = 1; };
 const G = {
-  page: x => { fermer(); aller(x); }, fermer, autre: () => { V.autre++; }, partir: () => { const l = choses(); if (l.length) partir(l[V.autre % l.length]); },
+  page: x => { fermer(); fermerCadre(); aller(x); }, cadre: x => { cadre(x); return false; }, retour: () => { fermerCadre(); }, fermer, autre: () => { V.autre++; }, partir: () => { const l = choses(); if (l.length) partir(l[V.autre % l.length]); },
   eau: x => { const J = jour(); J.eau = J.eau === +x ? x - 1 : +x; }, repas: x => bascule(jour().repas, x), soin: x => bascule(jour().soin, x), zone: x => bascule(jour().zones, x),
   humeur: x => { const J = jour(); J.humeur = J.humeur === x ? "" : x; note(); if (J.humeur === "Mal" || J.humeur === "Bof") toast("On y va doucement. Besoin de calme est juste là"); }, nuit: x => { const J = jour(); J.nuit = J.nuit === x ? "" : x; note(); },
   tache: () => { S.tacheNo++; }, tacheok: () => { S.tacheNo++; S.etoiles++; toast("Une étoile de plus !"); },
@@ -330,10 +346,10 @@ const saisie = () => /INPUT|TEXTAREA/.test(document.activeElement?.tagName) || !
 const st = (x, y, k, c) => `<path transform="translate(${x} ${y}) scale(${k})" fill="${c}" d="${SP}"/>`;
 $("#etoiles").innerHTML = st(1160, 300, .92, C.miel2) + st(1040, 6, .83, C.miel2) + st(1016, 806, .67, C.miel2);
 $("#anneaux").innerHTML = [84, 194, 304, 414, 524, 634, 744].map(y => `<rect x="482" y="${y}" width="50" height="13" rx="6.500" fill="${C.miel}"/><rect x="486" y="${y + 3}" width="36" height="3" rx="1.500" fill="#fff" fill-opacity=".75"/>`).join("");
-addEventListener("resize", taille); taille(); rendre(); anime(); chargerHope();
+addEventListener("resize", taille); taille(); rendre(); anime(); chargerHope(); edtFrais();
 let minute = heure();
 setInterval(() => { tic(); if (heure() !== minute) { minute = heure(); if (S.jour.date !== today()) V.j = 0; if (!saisie() && ["accueil", "edt"].includes(V.page)) rendre(); if (Date.now() - derniereMaj > 6e5) chargerHope(); } }, 1000);
-document.addEventListener("visibilitychange", () => { if (document.hidden) return; veille(); if (!saisie()) rendre(); if (Date.now() - derniereMaj > 6e4) chargerHope(); });
+document.addEventListener("visibilitychange", () => { if (document.hidden) return; veille(); if (!saisie()) rendre(); if (Date.now() - derniereMaj > 6e4) { chargerHope(); edtFrais(); } });
 navigator.storage?.persist?.().catch(() => {});
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 })();
