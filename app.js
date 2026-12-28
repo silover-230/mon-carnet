@@ -1,0 +1,339 @@
+"use strict";
+(() => {
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const CLE = "mon-carnet-v1";
+const LIENS = {bona:"https://claude.ai/artifact/NomeeRuJyGa5tZickh1WaX", edt:"../emploi-du-temps/", hope:"../Hope/", aube:"../mon-aube/", procreate:"shortcuts://run-shortcut?name=Procreate"};
+const SP = "M12 0c1 7.500 4.500 11 12 12-7.500 1-11 4.500-12 12-1-7.500-4.500-11-12-12 7.500-1 11-4.500 12-12Z";
+const etoile = (c, t = 62, x = "") => `<svg aria-hidden="true" width="${t}" height="${t}" viewBox="0 0 24 24" style="flex:none;${x}"><path d="${SP}" fill="${c}"/></svg>`;
+const C = {rose:"#e6a0a9", rose2:"#f4cfd1", miel:"#e8bb7c", miel2:"#f4ddb0", eau:"#93c3bc", eau2:"#c2dfd9"};
+
+/* ---------- ce que le carnet retient (uniquement sur cette tablette) ---------- */
+const VIDE = {v:1, jour:{}, humeurs:{}, budget:0, depenses:[], cote:null, envie:null, oublis:[], idees:[], voir:[], envies:[], contact:null, tacheNo:0, etoiles:0, session:null,
+  taches:["Lancer une machine", "Aérer ma chambre", "Vider mon sac", "Remplir ma gourde", "Ranger 5 objets", "Vider ma poubelle"]};
+let S = lire();
+function propre(o){
+  const r = structuredClone(VIDE);
+  if (o && typeof o === "object") for (const k in VIDE) if (k in o && (VIDE[k] === null || (Array.isArray(VIDE[k]) ? Array.isArray(o[k]) : typeof o[k] === typeof VIDE[k]))) r[k] = o[k];
+  return r;
+}
+function lire(){ try { return propre(JSON.parse(localStorage.getItem(CLE))); } catch { return propre(null); } }
+function garder(){ try { localStorage.setItem(CLE, JSON.stringify(S)); } catch { toast("Oups, la tablette n'a pas pu enregistrer"); } }
+const today = () => Hope.iso(Hope.auj());
+function jour(){   // tout repart à zéro chaque matin
+  if (S.jour.date !== today()) S.jour = {date: today(), eau: 0, repas: {}, soin: {}, zones: {}};
+  return S.jour;
+}
+const min = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); };
+const hh = m => { m = m % 1440; return Math.floor(m / 60) + "h" + (m % 60 ? String(m % 60).padStart(2, "0") : ""); };
+const enMin = h => { const [a, b] = String(h || "0:0").split(":").map(Number); return a * 60 + b; };
+const euro = n => (Math.round(n * 100) / 100).toLocaleString("fr-FR", {minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2}) + " €";
+const nombre = s => { const n = parseFloat(String(s).replace(/\s/g, "").replace(",", ".")); return Number.isFinite(n) && n >= 0 && n < 1e6 ? Math.round(n * 100) / 100 : NaN; };
+const id = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+const lundi = () => { const d = Hope.auj(); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d; };
+const maj1 = s => s.charAt(0).toUpperCase() + s.slice(1);
+
+/* ---------- vue (non enregistrée) ---------- */
+const V = {page: "accueil", autre: 0, j: 0, montant: 5, cat: "Manger", ia: 0, iaT: 0, sos: 0, sens: 0, pop: {}, brouillon: "", detail: ""};
+let toastT;
+function toast(t){ const e = $("#toast"); e.textContent = t; e.classList.add("on"); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove("on"), 2600); }
+const icone = (n, gros) => { const im = {hope:"hope.png", edt:"edt.png", bona:"bona.png", aube:"aube.png"}[n];
+  return `<span class="ic ${gros ? "gros" : ""} ${n === "bona" ? "rond" : ""}">${im ? `<img src="${im}" alt="">` : ICONES[n]}</span>`; };
+const tete = (n, titre, sous) => `<header class="tete">${icone(n, 1)}<div style="min-width:0"><h1>${titre}</h1><div>${sous}</div></div></header>`;
+const pi = (txt, on, act, coul) => `<button class="pi ${on ? "on" : ""}" aria-pressed="${!!on}" data-a="${act}" ${coul ? `style="--p:${coul}"` : ""}>${esc(txt)}${on ? " ✓" : ""}</button>`;
+const branche = () => `<div class="boite miel col" style="gap:16px"><h2>Brancher Hope</h2><div>Tape ton code Hope une seule fois. Il reste sur cette tablette.</div>
+  <form data-f="hope" class="col" style="gap:12px"><input class="champ" name="code" type="password" autocomplete="current-password" aria-label="Ton code Hope" placeholder="Ton code Hope" required><button class="b n">Brancher</button><div role="alert" id="err-hope"></div></form></div>`;
+
+/* ---------- Hope : tâches et premiers gestes ---------- */
+function gesteDe(b){
+  const t = (b.matiere + " " + b.tache).toLowerCase();
+  if (/fiche.*(range|trie|organis|chemise)|organisation/.test(t)) return "pose tes fiches sur la table";
+  if (/design|cr[ée]a\b|croquis|planche|arts? appliqu/.test(t)) return "sors ton carnet et tes crayons";
+  if (/r[ée]daction|dissertation|expos[ée]|dossier/.test(t)) return "ouvre une page et écris juste le titre";
+  if (b.type !== "devoir") return "sors ta fiche et lis juste le titre";
+  if (/math|physique|chimie|exercice|exo/.test(t)) return "recopie juste le numéro de l'exercice";
+  if (/lire|lecture|chapitre/.test(t)) return "ouvre le livre et lis trois lignes";
+  return "ouvre ton cahier à la bonne page";
+}
+const memo = {t: 0, v: []};
+function blocs(){ if (Date.now() - memo.t > 1500) { memo.v = Hope.blocs(); memo.t = Date.now(); } return memo.v; }
+const blocsDu = j => blocs().filter(b => b.date === j);
+function choses(){   // « Juste une chose » : d'abord Hope, puis la maison, puis une envie
+  const out = blocsDu(today()).filter(b => !Hope.estFait(b.id)).map(b => ({titre: b.matiere, detail: b.tache, geste: gesteDe(b), bloc: b.id, min: Math.min(b.minutes || 15, 15), hope: true}));
+  if (S.taches.length) out.push({titre: S.taches[S.tacheNo % S.taches.length], detail: "", geste: "lève-toi et mets une musique", tache: true, min: 5});
+  if (!out.some(x => x.hope) && S.envies.length) { const e = S.envies[Hope.auj().getDate() % S.envies.length]; out.push({titre: e.t, detail: "Juste pour toi", geste: "sors ce qu'il te faut", min: 15}); }
+  return out;
+}
+function maJournee(){
+  const m = min(), j = today(), e = Hope.edtJour(j) || [], hb = blocsDu(j).filter(b => !Hope.estFait(b.id)), out = [];
+  for (const c of e) {
+    if ("dto".includes(c.type) || c.fin <= m) continue;
+    const dedans = c.type === "v" ? hb.filter(b => enMin(b.heure) >= c.debut && enMin(b.heure) < c.fin) : [];
+    if (dedans.length) continue;
+    out.push({d: c.debut, f: c.fin, nom: c.nom || "Créneau"});
+  }
+  for (const b of hb) out.push({d: enMin(b.heure), f: enMin(b.heure) + b.minutes, nom: b.matiere});
+  return out.sort((a, b) => a.d - b.d).slice(0, 3);
+}
+
+/* ---------- pages ---------- */
+const P = {};
+P.accueil = () => {
+  const d = new Date(), J = jour(), vac = Hope.vacances(today()), liste = maJournee(), ch = choses(), c = ch[V.autre % (ch.length || 1)], coul = [C.rose, C.miel, C.eau];
+  const env = S.envies.length ? S.envies[d.getDate() % S.envies.length].t : null;
+  const suite = liste.length ? liste.map((x, i) => `<div style="display:flex;align-items:center;gap:20px;height:114px">${etoile(coul[i])}<div style="flex:1;min-width:0;border-bottom:2px solid #bd8c6933;padding-bottom:16px"><div class="doux" style="font-size:19px">${x.d <= min() ? "Maintenant" : "À " + hh(x.d)}</div><div class="grand l2" style="font-size:28px">${esc(x.nom)}</div></div></div>`).join("")
+    : Hope.ok() || Hope.edtJour(today()) ? `<div class="grand" style="padding:30px 0">Plus rien de prévu.<br>Profite !</div>`
+    : `<div class="boite miel col" style="gap:14px;margin-top:10px"><div class="grand">Branche Hope pour voir ta journée</div><button class="b n" data-a="page:hope">Brancher Hope</button></div>`;
+  return [`<div style="display:flex;align-items:center;justify-content:space-between;height:112px;flex:none"><div id="heure" style="font:900 100px/1 Elsie,Georgia,serif;letter-spacing:-2px">${heure()}</div><div style="text-align:right"><div class="t" style="font-size:34px">${maj1(d.toLocaleDateString("fr-FR", {weekday: "long"}))}</div><b style="font-size:20px">${d.toLocaleDateString("fr-FR", {day: "numeric", month: "long"})}</b>${vac ? `<div class="doux">${esc(vac.nom)}</div>` : ""}</div></div>
+    <section class="plein" style="min-height:0"><div style="display:flex;justify-content:space-between;align-items:center"><h2 style="font-size:40px">Ma journée</h2><button class="lien" data-a="reglages">Réglages</button></div><div style="margin-top:12px">${suite}</div></section>
+    <div class="rang" style="height:112px;flex:none"><button class="boite x" style="text-align:left;padding:14px 18px;border-radius:30px" data-a="envies"><div>Une envie</div><div class="l2" style="font-size:20px;font-weight:700">${env ? esc(env) : "Ajouter les tiennes"}</div></button>
+    <a class="boite x" style="padding:14px 16px;border-radius:30px;display:flex;align-items:center;gap:12px" href="${LIENS.bona}" target="_blank" rel="noopener">${icone("bona")}<span>Mes repas<br><b style="font-size:20px">Ouvrir Bona</b></span></a></div>`,
+  `<section class="boite rose col" style="height:362px;flex:none;justify-content:space-between;border-radius:40px">${etoile("#fdf9f1", 32, "position:absolute;right:30px;top:24px")}<b style="font-size:20px">Juste une chose</b>
+    ${c ? `<div><h2 class="l2" style="font-size:40px;padding-bottom:4px">${esc(c.titre)}</h2>${c.detail ? `<div class="l2" style="margin-top:8px;font-size:19px">${esc(c.detail)}</div>` : ""}</div><div style="font-size:19px">Premier geste :<br><b>${esc(c.geste)}</b></div>
+    <div class="rang"><button class="b n" style="flex:1;height:60px" data-a="partir">C'est parti, ${c.min} min</button>${ch.length > 1 ? `<button class="b" data-a="autre">Autre</button>` : ""}</div>` : `<h2 style="font-size:40px">Rien à faire.<br>Respire !</h2><div></div>`}</section>
+   <section class="boite col plein" style="justify-content:space-between"><div style="display:flex;justify-content:space-between;align-items:baseline"><h2 style="font-size:29px">Prendre soin de moi</h2><span>${J.eau} sur 8</span></div>
+    <div style="display:flex;justify-content:space-between" role="group" aria-label="Verres d'eau">${[...Array(8)].map((_, i) => `<button aria-label="Verre ${i + 1}" aria-pressed="${i < J.eau}" data-a="eau:${i + 1}" style="padding:4px 3px"><svg aria-hidden="true" width="36" height="46" viewBox="0 0 36 46"><path d="M5 4H31L28 40Q27.500 43 24 43H12Q8.500 43 8 40Z" fill="#fff"/>${i < J.eau ? `<path d="M6.300 17H29.700L27.600 40Q27 42 24 42H12Q9 42 8.400 40Z" fill="${C.eau}"/>` : ""}<path d="M5 4H31L28 40Q27.500 43 24 43H12Q8.500 43 8 40Z" fill="none" stroke="#2f4b4d" stroke-width="3.500" stroke-linejoin="round"/></svg></button>`).join("")}</div>
+    <div>J'ai mangé</div><div class="rang">${["Matin", "Midi", "Goûter", "Soir"].map(x => pi(x, J.repas[x], "repas:" + x, C.rose)).join("")}</div>
+    <div>Et aussi</div><div class="rang">${["Bouger", "Dehors", "Souffler"].map(x => pi(x, J.soin[x], "soin:" + x, C.eau)).join("")}</div></section>`];
+};
+
+const TYPES = {c:"#f0b9bf", v:"#efcf96", r:"#e9c7ab", f:"#b7dbd4", a:"#cfe5df", o:"#eadfcb", s:"#cfe5df", t:"#efe4d2", d:"#d8dedb"};
+P.edt = () => {
+  const js = [...Array(7)].map((_, i) => { const d = Hope.auj(); d.setDate(d.getDate() + i); return Hope.iso(d); });
+  if (!Hope.edtJour(js[0])) return [tete("edt", "Mes journées", "Elles arrivent avec Hope") + branche(), `<section class="boite col plein" style="justify-content:center;gap:20px"><h2 style="font-size:40px">Rien à recopier</h2><div style="font-size:21px">Une fois Hope branché, ton emploi du temps se remplit tout seul, avec tes devoirs au bon endroit.</div></section>`];
+  const j = js[V.j], e = (Hope.edtJour(j) || []).filter(c => c.type !== "d"), bl = blocsDu(j), m = min();
+  const lignes = [];
+  for (const c of e) {
+    const ded = c.type === "v" ? bl.filter(b => enMin(b.heure) >= c.debut && enMin(b.heure) < c.fin) : [];
+    lignes.push({d: c.debut, f: c.fin, nom: c.nom || "Créneau", det: ded.length ? ded.map(b => `${b.matiere} ${b.minutes} min`).join(", ") : c.detail, c: TYPES[c.type] || TYPES.o});
+  }
+  for (const b of bl) if (!e.some(c => c.type === "v" && enMin(b.heure) >= c.debut && enMin(b.heure) < c.fin)) lignes.push({d: enMin(b.heure), f: enMin(b.heure) + b.minutes, nom: b.matiere, det: b.minutes + " min, en plus", c: TYPES.v});
+  lignes.sort((a, b) => a.d - b.d);
+  const dj = Hope.deIso(j), nomJ = d => d.toLocaleDateString("fr-FR", {weekday: "long"}), D0 = 360, DL = 1080;
+  return [tete("edt", V.j === 0 ? "Aujourd'hui" : maj1(nomJ(dj)), dj.toLocaleDateString("fr-FR", {weekday: V.j ? undefined : "long", day: "numeric", month: "long"})) +
+    `<div class="col plein defile" id="lj" style="gap:10px;padding:4px 6px 8px 0">${lignes.length ? lignes.map(x => `<div class="creneau ${V.j === 0 && x.d <= m && m < x.f ? "ici" : ""}"><span>${hh(x.d)}</span><div style="--c:${x.c}"><b class="l1">${esc(x.nom)}</b>${x.det ? `<span class="l2">${esc(x.det)}</span>` : ""}</div></div>`).join("") : `<div class="grand" style="margin:auto">Rien de prévu ce jour-là</div>`}</div>`,
+  `<section class="boite col plein" style="justify-content:space-between;border-radius:40px"><div><h2 style="font-size:38px">Mes 7 jours</h2><div style="margin-top:6px">Touche un jour pour le voir en grand</div></div>
+    <div class="col" style="gap:10px">${js.map((k, i) => { const d = Hope.deIso(k); return `<button class="jour ${i === V.j ? "on" : ""}" aria-pressed="${i === V.j}" data-a="jour:${i}"><b style="width:66px;text-align:left;font-size:19px">${maj1(nomJ(d).slice(0, 3))} ${d.getDate()}</b><span aria-hidden="true" style="position:relative;flex:1;height:30px">${(Hope.edtJour(k) || []).filter(c => c.type !== "d").map(c => { const g = Math.max(0, c.debut - D0), w = Math.min(DL, c.fin - D0) - g; return w > 0 ? `<i style="left:${g / DL * 100}%;width:calc(${w / DL * 100}% - 2px);background:${TYPES[c.type] || TYPES.o}"></i>` : ""; }).join("")}</span></button>`; }).join("")}</div>
+    <div style="display:flex;flex-wrap:wrap;gap:4px 16px">${[["Cours", "c"], ["Devoirs", "v"], ["Repas", "r"], ["Libre", "f"], ["Activité", "a"]].map(x => `<span style="display:flex;align-items:center;gap:7px"><span style="width:18px;height:18px;border-radius:6px;background:${TYPES[x[1]]}"></span>${x[0]}</span>`).join("")}</div>
+    <a class="b" href="${LIENS.edt}" target="_blank" rel="noopener">Modifier mon emploi du temps</a></section>`];
+};
+
+const ligneBloc = b => `<div class="ligne ${Hope.estFait(b.id) ? "fait" : ""}"><button class="coche ${Hope.estFait(b.id) ? "on" : ""}" aria-pressed="${Hope.estFait(b.id)}" aria-label="${esc(b.matiere)} fait" data-a="coche:${esc(b.id)}">${Hope.estFait(b.id) ? "✓" : ""}</button><div style="flex:1;min-width:0"><b class="l1 m" style="display:block;font-size:20px">${esc(b.matiere)}</b><div class="l2">${esc(b.tache)}</div><div class="doux">${esc(b.heure ? hh(enMin(b.heure)) + ", " : "")}${b.minutes} min</div></div>${Hope.estFait(b.id) ? "" : `<button class="b" style="min-height:48px;padding:0 16px;font-size:17px" data-a="go:${esc(b.id)}">Go</button>`}</div>`;
+P.hope = () => {
+  if (!Hope.ok()) return [tete("hope", "Hope", "Tes devoirs, sans y penser") + branche(), `<section class="boite eau col plein arche">${etoile(C.miel2, 180)}<h2 style="font-size:44px;padding:0 20px">Une seule fois, et c'est fini</h2><div style="font-size:21px;padding:0 20px">Après, tes devoirs, tes évals et ta journée arrivent ici tout seuls.</div></section>`];
+  const t = today(), auj = blocsDu(t), apres = blocs().filter(b => b.date > t && !Hope.estFait(b.id)).slice(0, 6), ev = Hope.evals(), dv = Hope.devoirs();
+  const dans = s => { const n = Hope.joursAvant(s); return n === 0 ? ["auj.", ""] : [n, n > 1 ? "jours" : "jour"]; };
+  return [tete("hope", "Hope", Hope.maj() ? "Mis à jour " + esc(Hope.depuis(Hope.maj())) : "") + `<div class="col plein defile" style="gap:12px;padding:4px 6px 10px 4px"><h2>Aujourd'hui</h2>${auj.length ? auj.map(ligneBloc).join("") : `<div class="grand" style="padding:8px 0 16px">Rien aujourd'hui, profite !</div>`}${apres.length ? `<h2 style="margin-top:10px">Ensuite</h2>${apres.map(b => `<div class="ligne"><div style="flex:1;min-width:0"><b class="l1" style="display:block;font-size:20px">${esc(b.matiere)}</b><div class="l1">${esc(b.tache)}</div><div class="doux">${esc(maj1(Hope.quand(b.date)))}, ${b.minutes} min</div></div></div>`).join("")}` : ""}</div>`,
+  `<section class="boite rose2 col" style="flex:1;gap:12px"><h2>Mes évals</h2><div class="col defile plein" style="gap:10px;padding:2px 4px 8px 2px">${ev.length ? ev.map(e => { const n = dans(e.date); return `<div class="ligne"><div style="width:58px;flex:none;text-align:center;line-height:1"><div class="t" style="font-size:${n[1] ? 34 : 22}px">${n[0]}</div>${n[1]}</div><div style="flex:1;min-width:0"><b class="l1" style="display:block;font-size:20px">${esc(e.matiere)}</b><div class="l1">${esc(maj1(Hope.dateLongue(e.date)))}</div></div></div>`; }).join("") : `<div class="grand">Aucune éval en vue</div>`}</div></section>
+   <section class="boite miel col" style="flex:1;gap:12px"><h2>À rendre</h2><div class="col defile plein" style="gap:10px;padding:2px 4px 8px 2px">${dv.length ? dv.map(d => `<div class="ligne"><div style="flex:1;min-width:0"><b class="l1" style="display:block;font-size:20px">${esc(d.matiere)}</b><div class="l2">${esc((d.texte || "").split("\n")[0] || "À faire")}</div><div class="doux">Pour ${esc(Hope.quand(d.date))}</div></div></div>`).join("") : `<div class="grand">Rien à rendre</div>`}</div></section>
+   <a class="b" style="flex:none" href="${LIENS.hope}" target="_blank" rel="noopener">Ouvrir Hope en entier</a>`];
+};
+
+P.quotidien = () => {
+  const J = jour(), t = today(), ta = S.taches[S.tacheNo % (S.taches.length || 1)], ob = S.oublis.filter(o => o.date >= t).sort((a, b) => a.date.localeCompare(b.date)), Z = ["Lit", "Bureau", "Sol", "Linge"], nz = Z.filter(z => J.zones[z]).length, K = [C.rose, C.miel, C.eau];
+  return [tete("quotidien", "Mon quotidien", "Un petit truc à la fois") + `<section class="boite miel col plein" style="justify-content:space-between;border-radius:40px">${etoile("#fdf9f1", 32, "position:absolute;right:26px;top:22px")}<b>Une petite tâche</b>${ta ? `<h2 class="l2" style="font-size:40px;padding-bottom:4px;flex:none">${esc(ta)}</h2><div class="rang"><button class="b n" style="flex:1;height:60px" data-a="tacheok">C'est fait !</button><button class="b" data-a="tache">Une autre</button></div>` : `<h2>Ta liste est vide</h2><div></div>`}<button class="lien" style="align-self:flex-start" data-a="taches">Changer ma liste</button></section>
+    <section class="boite col" style="gap:14px;flex:none"><h2 style="font-size:29px">Comment je me sens</h2><div class="rang">${["Très bien", "Ça va", "Bof", "Mal"].map(x => pi(x, J.humeur === x, "humeur:" + x, C.rose2)).join("")}</div></section>
+    <section class="boite col" style="gap:14px;flex:none"><h2 style="font-size:29px">Ma nuit</h2><div class="rang">${["Reposante", "Moyenne", "Courte"].map(x => pi(x, J.nuit === x, "nuit:" + x, C.miel2)).join("")}</div></section>`,
+  `<section class="boite col" style="height:368px;flex:none;gap:12px"><div style="display:flex;justify-content:space-between;align-items:center"><h2>À ne pas oublier</h2><button class="b" style="min-height:46px;padding:0 18px" data-a="oubli">Ajouter</button></div><div class="col defile plein" style="gap:12px;padding:2px 4px 6px 2px">${ob.length ? ob.map((o, i) => { const d = Hope.deIso(o.date); return `<div style="display:flex;align-items:center;gap:16px;flex:none"><div style="width:68px;height:68px;border-radius:22px;background:var(--verre),${K[i % 3]};box-shadow:var(--petit);display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.05">${d.toLocaleDateString("fr-FR", {weekday: "short"})}<span class="t" style="font-size:27px">${d.getDate()}</span></div><b class="l2" style="flex:1;font-size:20px">${esc(o.t)}</b><button class="coche" aria-label="C'est fait : ${esc(o.t)}" data-a="oubliok:${o.id}"></button></div>`; }).join("") : `<div class="grand" style="margin:auto 0">Rien pour l'instant, tête légère !</div>`}</div></section>
+   <section class="boite eau col plein" style="gap:16px"><div><h2>Ma chambre</h2><div>${nz ? nz + " sur 4, bravo !" : "Une zone, ça suffit"}</div></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;flex:1">${Z.map(z => pi(z, J.zones[z], "zone:" + z, C.eau2)).join("")}</div></section>`];
+};
+
+const CATS = [["Manger", C.rose], ["Sorties", C.eau2], ["Dessin", C.miel], ["Cadeaux", C.rose2], ["Trajets", C.eau], ["Autre", "#e9d9bf"]];
+P.sous = () => {
+  const l = Hope.iso(lundi()), sem = S.depenses.filter(d => d.d >= l), tot = sem.reduce((a, d) => a + d.m, 0), reste = S.budget - tot, jr = 7 - ((new Date().getDay() + 6) % 7);
+  const niv = S.budget ? Math.max(0, Math.min(1, reste / S.budget)) : 0, par = CATS.map(c => [c[0], sem.filter(d => d.c === c[0]).reduce((a, d) => a + d.m, 0), c[1]]).filter(c => c[1]).sort((a, b) => b[1] - a[1]), mx = par.length ? par[0][1] : 1;
+  const bocal = "M28 34H122C136 48 140 62 140 80V140C140 158 130 166 112 166H38C20 166 10 158 10 140V80C10 62 14 48 28 34Z", y = 166 - 126 * niv;
+  const env = S.envie, pret = env && Date.now() - env.t > 864e5;
+  return [tete("sous", "Mes sous", "Semaine du " + lundi().toLocaleDateString("fr-FR", {day: "numeric", month: "long"})) +
+   `<button class="boite miel" style="height:282px;flex:none;border-radius:40px;text-align:left;display:block;width:100%" data-a="budget"><b style="font-size:20px;display:block">${S.budget ? "Il me reste" : "Mon budget"}</b>${S.budget ? `<div class="t" style="font-size:62px;margin-top:6px;white-space:nowrap">${euro(reste)}</div><div style="width:200px;margin-top:14px;font-size:19px">${reste > 0 ? `Environ ${euro(reste / jr)} par jour jusqu'à dimanche` : "C'est fini pour cette semaine, ça repart lundi"}</div>` : `<div class="t" style="font-size:38px;margin-top:14px;width:210px">Touche pour le choisir</div>`}
+    <svg aria-hidden="true" width="140" height="160" viewBox="0 0 150 172" style="position:absolute;right:22px;bottom:20px"><defs><clipPath id="bo"><path d="${bocal}"/></clipPath></defs><path d="${bocal}" fill="#fff" fill-opacity=".55"/><rect clip-path="url(#bo)" x="0" y="${y}" width="150" height="172" fill="${C.rose}"/><path d="M24 74C24 60 30 50 38 44M25 92V120" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" stroke-opacity=".9"/><g fill="none" stroke="#2f4b4d" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"><path d="${bocal}"/><rect x="24" y="8" width="102" height="26" rx="9" fill="#d2e6e1"/><path d="M56 108q5 5 10 0M84 108q5 5 10 0M69 120q6 6 12 0"/></g></svg></button>
+    <section class="boite col plein" style="gap:12px"><h2>Où ça part</h2><div class="col defile plein" style="gap:10px">${par.length ? par.map(c => `<div style="display:flex;align-items:center;gap:12px;height:40px;flex:none"><span style="width:78px">${c[0]}</span><span style="flex:1"><span style="display:block;height:30px;border-radius:16px;width:${Math.max(8, c[1] / mx * 100)}%;background:linear-gradient(175deg,#ffffffb3,#ffffff1a 50%,#ffffff66),${c[2]};box-shadow:0 2px 5px #2f4b4d33"></span></span><b style="width:84px;text-align:right">${euro(c[1])}</b></div>`).join("") : `<div class="grand" style="margin:auto 0">Rien dépensé cette semaine</div>`}</div></section>`,
+  `<section class="boite col" style="height:436px;flex:none;justify-content:space-between;border-radius:40px"><h2 style="font-size:38px">J'ai dépensé…</h2><div class="rang">${[2, 5, 10, 20].map(m => `<button class="pi" aria-pressed="${V.montant === m}" data-a="montant:${m}" style="font-size:20px;min-height:54px;${V.montant === m ? "background:linear-gradient(175deg,#648d8d,#426668);color:#fff7ea" : ""}">${m} €</button>`).join("")}<button class="pi" aria-pressed="${![2, 5, 10, 20].includes(V.montant)}" data-a="montantautre" style="min-height:54px;${[2, 5, 10, 20].includes(V.montant) ? "" : "background:linear-gradient(175deg,#648d8d,#426668);color:#fff7ea"}">${[2, 5, 10, 20].includes(V.montant) ? "Autre" : euro(V.montant)}</button></div>
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px">${CATS.map(c => `<button class="pi on" aria-pressed="${V.cat === c[0]}" data-a="cat:${c[0]}" style="--p:${c[1]};min-height:56px;${V.cat === c[0] ? "box-shadow:0 0 0 3px #2f4b4d,var(--petit)" : ""}">${c[0]}</button>`).join("")}</div>
+    <button class="b n" style="height:64px;font-size:22px" data-a="noter">Noter ${euro(V.montant)} en ${V.cat.toLowerCase()}</button><div style="display:flex;justify-content:space-between;align-items:center;min-height:44px"><span class="l1">${sem.length ? "Dernier : " + euro(sem[sem.length - 1].m) + ", " + sem[sem.length - 1].c.toLowerCase() : "Deux gestes et c'est noté"}</span>${sem.length ? `<button class="lien" data-a="annuler">Annuler</button>` : ""}</div></section>
+   <div class="rang plein" style="min-height:0"><button class="boite rose2 x col" style="justify-content:space-between;text-align:left;padding:18px 20px" data-a="cote"><h2 style="font-size:27px">Je mets de côté</h2>${S.cote ? `<div><b class="l2">${esc(S.cote.t)}</b><div style="height:26px;border-radius:14px;background:#fffaf0;margin:10px 0;overflow:hidden;box-shadow:inset 0 2px 5px #0f363940"><div style="height:100%;border-radius:14px;background:#bd8c69;width:${Math.min(100, S.cote.m / S.cote.but * 100)}%"></div></div>${euro(S.cote.m)} sur ${euro(S.cote.but)}</div>` : `<b>Choisir un but</b>`}</button>
+   <button class="boite x col" style="justify-content:space-between;text-align:left;padding:18px 20px" data-a="envie"><h2 style="font-size:27px">J'y repense demain</h2>${env ? `<div><b class="l2">${esc(env.n)}${env.p ? " à " + euro(env.p) : ""}</b><div style="margin-top:6px">${pret ? "Alors, encore envie ?" : "On en reparle demain"}</div></div>` : `<b>Poser une envie d'achat</b>`}</button></div>`];
+};
+
+P.idees = () => { const K = ["#ecd3bd", C.eau2, "#d8e8e4", C.rose2];
+  return [tete("idees", "Mes idées", "En vrac, on triera après") + `<section class="boite miel col" style="gap:14px;flex:none"><b>Vite, avant que ça s'envole</b><form data-f="idee" class="rang"><input class="champ" name="t" aria-label="Mon idée" placeholder="J'ai pensé à…" autocomplete="off" required maxlength="300"><button class="b n">Garder</button></form></section>
+    <div class="defile plein" style="display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:minmax(142px,auto);align-content:start;gap:14px;padding:4px 6px 12px 4px">${S.idees.length ? S.idees.map((x, i) => `<div class="boite col" style="--c:${K[i % 4]};border-radius:28px;padding:16px 18px;justify-content:space-between"><b class="lisible" style="overflow-wrap:anywhere">${esc(x.t)}</b><button class="lien" style="align-self:flex-end;font-size:17px" data-a="ideeok:${x.id}">Fait ou jeté</button></div>`).join("") : `<div class="grand" style="grid-column:1/3;margin-top:30px">Ta tête est vide ? Profite !</div>`}</div>`,
+  `<section class="boite col plein" style="gap:14px;border-radius:40px"><div style="display:flex;justify-content:space-between;align-items:flex-start"><h2 style="font-size:46px">À voir,<br>à lire</h2><button class="b" style="min-height:48px" data-a="voir">Ajouter</button></div><div>Touche quand c'est fait</div><div class="col defile plein" style="gap:12px;padding:4px 6px 10px 4px">${S.voir.length ? S.voir.map(x => `<button class="ligne" style="min-height:76px;${x.ok ? `background:${C.rose2}` : ""}" aria-pressed="${!!x.ok}" data-a="voirok:${x.id}">${etoile("#bd8c69", 28)}<b style="font-size:20px">${esc(x.t)}${x.ok ? " ✓" : ""}</b></button>`).join("") : `<div class="grand" style="margin:auto 0">Un film, un livre, une expo… pose-les ici.</div>`}</div>${S.voir.some(x => x.ok) ? `<button class="lien" data-a="voirnet">Enlever ce qui est fait</button>` : ""}</section>`]; };
+
+/* ---------- assistant : prépare un message, la réponse se fait dans Claude ---------- */
+const IA = ["Je suis bloquée", "Découpe-moi ça", "Refais ma journée", "Trie mes idées"];
+const sujets = () => { const t = today(); return blocs().filter(b => b.date >= t && !Hope.estFait(b.id)).filter((b, i, l) => l.findIndex(x => x.matiere === b.matiere && x.pour === b.pour) === i).slice(0, 8); };
+function message(){
+  const su = sujets(), b = su[V.iaT % (su.length || 1)], h = hh(min()), quoi = b ? `${b.matiere} : « ${b.tache} », pour ${Hope.quand(b.pour)}` : "";
+  const m = [
+    () => `Je suis bloquée${b ? ` sur ${quoi}` : ""}. Donne-moi juste les 3 premiers petits gestes, très concrets, pour réussir à m'y mettre.`,
+    () => `${b ? `J'ai ça à faire : ${quoi}.` : "J'ai quelque chose à faire."} Découpe-le en petites étapes de 20 minutes maximum, avec ce que je fais dans chacune.`,
+    () => { const r = blocsDu(today()).filter(x => !Hope.estFait(x.id)), e = (Hope.edtJour(today()) || []).filter(c => c.debut > min() && "crsa".includes(c.type)); return `Il est ${h}. ${r.length ? "Il me reste à faire : " + r.map(x => `${x.matiere} (${x.minutes} min)`).join(", ") + "." : "Je n'ai plus de devoirs aujourd'hui."}${e.length ? " J'ai déjà : " + e.map(c => `${c.nom} à ${hh(c.debut)}`).join(", ") + "." : ""} Refais-moi une fin de journée légère, avec des pauses.`; },
+    () => S.idees.length ? `Voici mes idées en vrac : ${S.idees.slice(0, 25).map(x => x.t).join(" ; ")}. Trie-les en trois : à faire, plus tard, pour le plaisir.` : "Aide-moi à vider ma tête : pose-moi des petites questions, une par une, puis trie ce que je te dis en trois : à faire, plus tard, pour le plaisir."
+  ][V.ia]();
+  return (m + (V.detail.trim() ? " " + V.detail.trim() : "")).slice(0, 4000);
+}
+const urlIA = () => "https://claude.ai/new?q=" + encodeURIComponent(message());
+P.assistant = () => { const n = sujets().length;
+  return [tete("assistant", "Mon assistant", "Il propose, tu décides") + `<div class="col plein" style="gap:14px">${IA.map((x, i) => `<button class="ligne" style="flex:1;border-radius:34px;padding:0 26px;gap:18px;${V.ia === i ? "background:linear-gradient(170deg,#ffffffb3,#ffffff1a 50%,#ffffff66),#f0b9bf" : ""}" aria-pressed="${V.ia === i}" data-a="ia:${i}">${etoile(C.miel, 30)}<b style="font-size:23px">${x}</b></button>`).join("")}</div>
+    <section class="boite miel col" style="gap:12px;flex:none"><label for="detail"><b style="font-size:21px">Ajouter un détail</b></label><input id="detail" class="champ" value="${esc(V.detail)}" maxlength="400" autocomplete="off" placeholder="Je suis fatiguée, j'ai 20 min…"><div>Il s'ajoute à la fin du message</div></section>`,
+  `<section class="boite col plein" style="gap:16px;border-radius:40px"><div><h2 style="font-size:35px">Ton message est prêt</h2><div style="margin-top:6px">Relis-le, puis envoie-le à Claude</div></div><div id="msg" class="lisible defile" style="flex:1;min-height:0;padding:22px 26px;border-radius:34px 34px 34px 10px;font-size:22px;line-height:1.42;background:#fff;box-shadow:0 4px 12px #0f363926;overflow-wrap:anywhere">${esc(message())}</div>${V.ia < 2 && n > 1 ? `<button class="b" data-a="iaautre">Un autre devoir</button>` : ""}
+    <div class="rang"><a class="b n" id="ouvrir" style="flex:1;height:68px;font-size:23px" href="${esc(urlIA())}" target="_blank" rel="noopener" data-a="iaouvrir">Ouvrir Claude</a><button class="b" style="height:68px" data-a="iacopier">Copier</button></div><div style="text-align:center">Si Claude s'ouvre vide, colle : le message est déjà copié.</div></section>`]; };
+
+/* ---------- besoin de calme ---------- */
+const SENS = [[5, "choses que tu vois"], [4, "choses que tu touches"], [3, "sons que tu entends"], [2, "odeurs que tu sens"], [1, "goût dans ta bouche"]];
+const ICS = ["M6 12a6 6 0 1 0 12 0a6 6 0 1 0-12 0M2 12h1M21 12h1", "M12 12V4a3 3 0 1 1 0 .1M12 12l7 4a3 3 0 1 1-.1 0M12 12l-7 4a3 3 0 1 0 .1 0", "M4 9a4 4 0 1 0 8 0a4 4 0 1 0-8 0M13 16a4 4 0 1 0 8 0a4 4 0 1 0-8 0M15 6a2 2 0 1 0 4 0a2 2 0 1 0-4 0", "M2 12c5-8 15-8 20 0c-5 8-15 8-20 0M9 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0"];
+P.sos = () => {
+  const aile = (r, c) => `<g transform="rotate(${r})"><path d="M-30 0C-30 -40 -52 -60 -52 -98A52 52 0 1 1 52 -98C52 -60 30 -40 30 0Z" fill="${c}"/><path d="M-34 -112A38 38 0 0 1 4 -136" fill="none" stroke="#fff" stroke-opacity=".85" stroke-width="9" stroke-linecap="round"/><circle cy="-98" r="24" fill="#fff" fill-opacity=".55"/></g>`, K = [C.rose2, "#d2e6e1", C.miel2, "#a9d2cb"], ct = S.contact;
+  const droite = [`<div style="width:330px;height:330px"><div id="bulle"></div></div><div><div class="t" id="cons" style="font-size:66px">Inspire</div><div id="consd" style="font-size:23px;margin-top:12px">Doucement, par le nez…</div></div>`,
+    `<button aria-label="Faire tourner la toupie" data-a="toupie"><svg aria-hidden="true" width="370" height="370" viewBox="-160 -160 320 320"><g id="toupie">${aile(0, C.rose)}${aile(120, C.miel)}${aile(240, "#bd8c69")}</g><circle r="38" fill="#4d7476"/><path transform="translate(-16 -16) scale(1.33)" d="${SP}" fill="${C.miel2}"/></svg></button><div><h2 style="font-size:44px">Tape, elle tourne</h2><div style="font-size:21px;margin-top:12px">Plus tu tapes, plus elle va vite.<br>Regarde-la ralentir.</div></div>`,
+    `<div class="pops">${[...Array(30)].map((_, i) => `<button aria-label="Bulle ${i + 1}" aria-pressed="${!!V.pop[i]}" class="${V.pop[i] ? "on" : ""}" style="--c:${K[(i + Math.floor(i / 5)) % 4]}" data-a="pop:${i}"></button>`).join("")}</div>`,
+    `<div class="t" style="font-size:270px;line-height:.85">${SENS[V.sens][0]}</div><h2 style="font-size:38px">${SENS[V.sens][1]}</h2><div style="font-size:21px">Prends ton temps,<br>dis-les dans ta tête.</div><button class="b n" style="height:62px;padding:0 44px;font-size:22px" data-a="sens">${V.sens === 4 ? "Recommencer" : "Suivant"}</button>`][V.sos];
+  return [`<header class="tete">${etoile(C.rose, 72)}<div><h1>Ça va passer</h1><div>Tu n'as rien à réussir ici</div></div></header>
+    <div role="group" aria-label="Ce qui me fait du bien" style="display:grid;grid-template-columns:1fr 1fr;gap:14px;flex:none">${["Respirer", "Toupie", "Bulles", "5 sens"].map((x, i) => `<button class="pi ${V.sos === i ? "on" : ""}" style="height:104px;border-radius:34px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;font-size:20px;--p:${C.rose2}" aria-pressed="${V.sos === i}" data-a="sos:${i}"><svg aria-hidden="true" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#bd8c69" stroke-width="2" stroke-linecap="round"><path d="${ICS[i]}"/></svg>${x}</button>`).join("")}</div>
+    <section class="boite col" style="flex:none;gap:10px"><h2 style="font-size:28px">Parler à quelqu'un</h2>${ct ? `<div style="display:flex;align-items:center;justify-content:space-between;gap:12px"><a href="tel:${esc(ct.tel.replace(/[^\d+]/g, ""))}" style="font-size:21px"><b>${esc(ct.nom)}</b><br>${esc(ct.tel)}</a><button class="lien" data-a="contact">Changer</button></div>` : `<button class="b" data-a="contact">Choisir ma personne</button>`}</section>
+    <section class="boite rose2 col plein" style="justify-content:space-between"><div style="font-size:19px">Douleur dans la poitrine, malaise, ou tu te sens en danger ?</div><div><b>Appelle le</b><div class="t" style="font-size:52px">15 ou 112</div></div><div style="font-size:19px">Idées noires : <b>3114</b>, jour et nuit</div></section>`,
+  `<section class="boite eau col plein arche">${droite}</section>`];
+};
+
+/* ---------- session de travail ---------- */
+const resteSec = s => Math.max(0, Math.round(s.fin ? (s.fin - Date.now()) / 1000 : s.reste));
+P.session = () => { const s = S.session; if (!s) { V.page = "accueil"; return P.accueil(); }
+  const fini = s.i >= s.etapes.length;
+  return [`<div><button class="b" style="min-height:48px" data-a="quitter">Retour</button><h1 class="l2" style="margin-top:22px;font-size:44px;padding-bottom:4px">${esc(s.titre)}</h1>${s.detail ? `<div class="l2" style="margin-top:8px;font-size:19px">${esc(s.detail)}</div>` : ""}</div>
+    <section class="boite rose col plein" style="justify-content:space-between;border-radius:40px;gap:14px"><div style="font-size:19px">${fini ? "Bravo !" : `Étape ${s.i + 1} sur ${s.etapes.length}`}</div><h2 class="l2" style="font-size:35px;padding-bottom:4px">${fini ? "Tu l'as fait, une étoile de plus !" : esc(s.etapes[s.i])}</h2>${fini ? `<div class="col" style="gap:10px"><button class="b n" data-a="fini">J'ai tout fini</button><div class="rang"><button class="b" style="flex:1" data-a="encore">Encore 15 min</button><button class="b" style="flex:1" data-a="stop">J'arrête là</button></div></div>` : `<button class="b n" style="height:64px;font-size:22px" data-a="etape">C'est fait</button>`}</section>
+    <section class="boite col" style="gap:12px;flex:none"><b style="font-size:20px">Une pensée qui passe ? Pose-la ici</b><form data-f="pensee" class="rang"><input class="champ" name="t" aria-label="Ma pensée" placeholder="Écris-la, on la garde" autocomplete="off" required maxlength="300"><button class="b">Ranger</button></form><div>Tu la retrouveras dans Idées</div></section>`,
+  `<section class="boite eau col plein arche"><svg role="img" aria-label="Étoile qui se vide avec le temps" width="350" height="350" viewBox="-1 -1 26 26"><defs><clipPath id="niv"><rect id="niveau" x="-1" y="0" width="26" height="26"/></clipPath></defs><path d="${SP}" fill="#fdf9f1" stroke="#bd8c69" stroke-width=".3" stroke-linejoin="round"/><path d="${SP}" fill="${C.miel2}" clip-path="url(#niv)"/><path d="M9.300 11.600c.3.45 1 .45 1.300 0M13.400 11.600c.3.45 1 .45 1.300 0M11.200 13.300c.4.45 1.200.45 1.600 0" fill="none" stroke="#bd8c69" stroke-width=".45" stroke-linecap="round"/></svg><div><div class="t" id="reste" style="font-size:52px"></div><div style="font-size:21px;margin-top:8px">Je bosse avec toi</div></div>${fini ? "" : `<button class="b" style="height:62px;padding:0 46px;font-size:21px" data-a="pause">${s.fin ? "Pause" : "Reprendre"}</button>`}</section>`];
+};
+function partir(c){
+  S.session = {titre: c.titre, detail: c.detail || "", bloc: c.bloc || null, tache: !!c.tache, duree: c.min * 60, fin: Date.now() + c.min * 6e4, reste: c.min * 60, i: 0,
+    etapes: [maj1(c.geste), c.tache ? "Fais juste le début" : "Fais juste la première partie", "Va un petit peu plus loin"]};
+  garder(); if (c.hope) Hope.commence(); aller("session");
+}
+
+/* ---------- petite feuille pour écrire ---------- */
+let feuilleOk = null, avant = null;
+function feuille(o){
+  feuilleOk = o.ok || null; avant = document.activeElement;
+  $("#feuille").innerHTML = `<h2 id="f-titre" style="font-size:36px">${esc(o.titre)}</h2>${o.texte ? `<div>${o.texte}</div>` : ""}${o.haut || ""}${(o.champs || []).map(c => `<label>${esc(c.l)}<input class="champ" name="${c.n}" type="${c.type || "text"}" ${c.type === "date" ? "" : `autocomplete="off" maxlength="200"`} ${c.mode ? `inputmode="${c.mode}"` : ""} value="${esc(c.v ?? "")}" placeholder="${esc(c.p || "")}" ${c.opt ? "" : "required"}></label>`).join("")}<div role="alert" id="f-err"></div><div class="rang">${o.ok ? `<button class="b n" style="flex:1">${esc(o.oui || "Garder")}</button>` : ""}<button type="button" class="b" style="flex:${o.ok ? "none" : 1}" data-a="fermer">${o.ok ? "Annuler" : "Fermer"}</button></div>`;
+  joli($("#feuille")); $("#voile").hidden = false; const p = $("#feuille input"); if (p) p.focus(); else $("#feuille button").focus();
+}
+function fermer(){ $("#voile").hidden = true; feuilleOk = null; if (avant && document.contains(avant)) avant.focus(); }
+const listeF = (cle, act) => S[cle].length ? `<div class="col defile" style="gap:8px;max-height:270px;padding:2px">${S[cle].map((x, i) => `<div class="ligne" style="padding:6px 16px"><b style="flex:1">${esc(x.t ?? x)}</b><button type="button" class="lien" data-a="${act}:${i}">Enlever</button></div>`).join("")}</div>` : "";
+const F = {
+  envies: () => feuille({titre: "Mes envies", texte: "Ce qui te fait du bien. Le carnet t'en propose une par jour.", haut: listeF("envies", "envieno"), champs: [{n: "t", l: "Une envie", p: "Jouer de la guitare"}], oui: "Ajouter", ok: f => { S.envies.push({id: id(), t: f.t}); garder(); rendre(); F.envies(); return true; }}),
+  taches: () => feuille({titre: "Mes petites tâches", haut: listeF("taches", "tacheno"), champs: [{n: "t", l: "Une petite tâche", p: "Arroser la plante"}], oui: "Ajouter", ok: f => { S.taches.push(f.t); garder(); rendre(); F.taches(); return true; }}),
+  oubli: () => feuille({titre: "À ne pas oublier", champs: [{n: "t", l: "Quoi ?", p: "Rendre les livres"}, {n: "date", l: "Quel jour ?", type: "date", v: today()}], ok: f => { if (!/^\d{4}-\d\d-\d\d$/.test(f.date) || f.date < today()) return "Choisis un jour à venir"; S.oublis.push({id: id(), t: f.t, date: f.date}); }}),
+  voir: () => feuille({titre: "À voir, à lire", champs: [{n: "t", l: "Un film, un livre, une expo…"}], ok: f => { S.voir.push({id: id(), t: f.t}); }}),
+  budget: () => feuille({titre: "Mon budget", texte: "Combien tu veux dépenser par semaine, au maximum ?", champs: [{n: "m", l: "En euros", mode: "decimal", v: S.budget || ""}], ok: f => { const n = nombre(f.m); if (!(n > 0)) return "Écris un nombre, par exemple 20"; S.budget = n; }}),
+  montantautre: () => feuille({titre: "Combien ?", champs: [{n: "m", l: "En euros", mode: "decimal", p: "7,50"}], oui: "Choisir", ok: f => { const n = nombre(f.m); if (!(n > 0)) return "Écris un nombre, par exemple 7,50"; V.montant = n; }}),
+  cote: () => S.cote ? feuille({titre: S.cote.t, texte: `Déjà ${euro(S.cote.m)} sur ${euro(S.cote.but)}.`, haut: `<button type="button" class="lien" style="align-self:flex-start" data-a="coteno">Changer de but</button>`, champs: [{n: "m", l: "J'ajoute, en euros", mode: "decimal"}], oui: "Ajouter", ok: f => { const n = nombre(f.m); if (!(n > 0)) return "Écris un nombre, par exemple 5"; S.cote.m = Math.round((S.cote.m + n) * 100) / 100; if (S.cote.m >= S.cote.but) toast("But atteint, bravo !"); }})
+    : feuille({titre: "Je mets de côté", champs: [{n: "t", l: "Pour quoi ?", p: "Nouveaux feutres"}, {n: "m", l: "Il coûte, en euros", mode: "decimal"}], ok: f => { const n = nombre(f.m); if (!(n > 0)) return "Écris un prix, par exemple 30"; S.cote = {t: f.t, but: n, m: 0}; }}),
+  envie: () => S.envie ? feuille({titre: S.envie.n, texte: Date.now() - S.envie.t > 864e5 ? "Tu y as repensé. Encore envie ?" : "Laisse passer une nuit, tu décideras demain.", haut: `<div class="rang"><button type="button" class="b" style="flex:1" data-a="envieoui">Je le prends</button><button type="button" class="b" style="flex:1" data-a="enviefin">Plus envie</button></div>`})
+    : feuille({titre: "J'y repense demain", texte: "Pose ton envie d'achat ici, et laisse passer une nuit.", champs: [{n: "n", l: "Quoi ?", p: "Un sac"}, {n: "p", l: "Prix, si tu le connais", mode: "decimal", opt: 1}], ok: f => { S.envie = {n: f.n, p: nombre(f.p) || 0, t: Date.now()}; }}),
+  contact: () => feuille({titre: "Ma personne", texte: "Quelqu'un à qui tu peux parler quand ça ne va pas. Ça reste sur cette tablette.", champs: [{n: "nom", l: "Son prénom", v: S.contact?.nom}, {n: "tel", l: "Son numéro", type: "tel", v: S.contact?.tel}], ok: f => { if (f.tel.replace(/\D/g, "").length < 3) return "Vérifie le numéro"; S.contact = {nom: f.nom, tel: f.tel}; }}),
+  procreate: () => feuille({titre: "Ouvrir Procreate", texte: `À préparer une seule fois, dans l'app Raccourcis de ta tablette :<ol style="margin:10px 0 0;padding-left:26px;line-height:1.6"><li>Touche + pour créer un raccourci</li><li>Choisis « Ouvrir l'app », puis Procreate</li><li>Nomme-le exactement <b>Procreate</b></li></ol>`, haut: `<a class="b n" href="${LIENS.procreate}" data-a="procreateok">C'est prêt, ouvrir</a>`}),
+  reglages: () => feuille({titre: "Réglages", texte: `Tout ce que tu écris ici reste sur cette tablette. Fais une copie de temps en temps : si tu supprimes l'appli, tout part avec elle.`, haut: `<div class="col" style="gap:10px"><button type="button" class="b" data-a="copie">Enregistrer une copie</button><label class="b" style="flex-direction:row" tabindex="0">Remettre une copie<input id="remettre" type="file" accept="application/json,.json" style="position:absolute;opacity:0;width:1px;height:1px"></label>${Hope.ok() ? `<button type="button" class="b" data-a="hopemaj">Actualiser Hope</button><button type="button" class="b" data-a="hopeno">Débrancher Hope</button>` : `<button type="button" class="b" data-a="page:hope">Brancher Hope</button>`}</div>`})
+};
+
+/* ---------- gestes ---------- */
+const bascule = (o, k) => { if (o[k]) delete o[k]; else o[k] = 1; };
+const G = {
+  page: x => { fermer(); aller(x); }, fermer, autre: () => { V.autre++; }, partir: () => { const l = choses(); if (l.length) partir(l[V.autre % l.length]); },
+  eau: x => { const J = jour(); J.eau = J.eau === +x ? x - 1 : +x; }, repas: x => bascule(jour().repas, x), soin: x => bascule(jour().soin, x), zone: x => bascule(jour().zones, x),
+  humeur: x => { const J = jour(); J.humeur = J.humeur === x ? "" : x; note(); if (J.humeur === "Mal" || J.humeur === "Bof") toast("On y va doucement. Besoin de calme est juste là"); }, nuit: x => { const J = jour(); J.nuit = J.nuit === x ? "" : x; note(); },
+  tache: () => { S.tacheNo++; }, tacheok: () => { S.tacheNo++; S.etoiles++; toast("Une étoile de plus !"); },
+  oubliok: x => { S.oublis = S.oublis.filter(o => o.id !== x); toast("C'est fait !"); },
+  jour: x => { V.j = +x; }, coche: x => { const oui = !Hope.estFait(x); Hope.cocher(x, oui); if (oui) { S.etoiles++; Hope.commence(); toast("Bravo !"); } },
+  go: x => { const b = blocs().find(b => b.id === x); if (b) partir({titre: b.matiere, detail: b.tache, geste: gesteDe(b), bloc: b.id, min: Math.min(b.minutes || 15, 15), hope: true}); },
+  montant: x => { V.montant = +x; }, cat: x => { V.cat = x; },
+  noter: () => { S.depenses.push({id: id(), d: today(), m: V.montant, c: V.cat}); toast("Noté !"); },
+  annuler: () => { const l = Hope.iso(lundi()); for (let i = S.depenses.length; i--;) if (S.depenses[i].d >= l) { S.depenses.splice(i, 1); break; } },
+  coteno: () => { S.cote = null; fermer(); }, envieoui: () => { V.montant = S.envie.p || V.montant; S.envie = null; fermer(); toast("Pense à le noter dans tes dépenses"); }, enviefin: () => { S.envie = null; fermer(); toast("Et voilà, des sous gardés !"); },
+  envieno: x => { S.envies.splice(+x, 1); garder(); F.envies(); }, tacheno: x => { S.taches.splice(+x, 1); garder(); F.taches(); },
+  ideeok: x => { S.idees = S.idees.filter(i => i.id !== x); }, voirok: x => { const v = S.voir.find(v => v.id === x); if (v) v.ok = !v.ok; }, voirnet: () => { S.voir = S.voir.filter(v => !v.ok); },
+  ia: x => { V.ia = +x; }, iaautre: () => { V.iaT++; }, iacopier: async () => { toast(await copier() ? "Copié !" : "Appuie longtemps sur le message pour le copier"); return false; }, iaouvrir: () => { copier(); return false; },
+  sos: x => { V.sos = +x; V.sens = 0; t0 = Date.now(); }, sens: () => { V.sens = (V.sens + 1) % 5; }, pop: x => { V.pop[x] = !V.pop[x]; if (Object.values(V.pop).filter(Boolean).length === 30) V.pop = {}; navigator.vibrate?.(12); }, toupie: () => { vit = Math.min(vit + 9, 40); return false; },
+  etape: () => { S.session.i++; const s = S.session; if (s.i >= s.etapes.length) { S.etoiles++; s.reste = resteSec(s); s.fin = 0; } }, pause: () => { const s = S.session; if (s.fin) { s.reste = resteSec(s); s.fin = 0; } else s.fin = Date.now() + s.reste * 1000; },
+  encore: () => { const s = S.session; s.i = 1; s.duree = 900; s.reste = 900; s.fin = Date.now() + 9e5; }, quitter: () => { aller("accueil"); }, stop: () => { S.session = null; aller("accueil"); },
+  fini: () => { const s = S.session; if (s.bloc) Hope.cocher(s.bloc, true); if (s.tache) S.tacheNo++; S.session = null; aller("accueil"); toast("Bravo, c'est coché !"); },
+  procreateok: () => { try { localStorage.setItem("mon-carnet-procreate", "1"); } catch {} setTimeout(fermer, 300); return false; },
+  copie: () => { const b = new Blob([JSON.stringify(S)], {type: "application/json"}), nom = `mon-carnet-${today()}.json`, f = new File([b], nom, {type: b.type});
+    if (navigator.canShare?.({files: [f]})) navigator.share({files: [f]}).catch(() => {}); else { const a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = nom; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); } return false; },
+  hopemaj: () => { fermer(); chargerHope(true); }, hopeno: () => { Hope.oublier(); memo.t = 0; fermer(); toast("Hope est débranché de cette tablette"); }
+};
+for (const k in F) G[k] = () => { F[k](); return false; };
+function note(){ const J = jour(); S.humeurs[J.date] = {h: J.humeur || "", n: J.nuit || ""}; }
+async function copier(){ try { await navigator.clipboard.writeText(message()); return true; } catch { return false; } }
+
+document.addEventListener("click", e => {
+  const a = e.target.closest("[data-a]");
+  if (!a) { if (e.target.id === "voile") fermer(); return; }
+  const [n, ...r] = a.dataset.a.split(":"), g = G[n]; if (!g) return;
+  if (g(r.join(":")) === false) return;
+  garder(); rendre();
+});
+document.addEventListener("submit", async e => {
+  e.preventDefault(); const f = e.target, d = Object.fromEntries([...new FormData(f)].map(([k, v]) => [k, String(v).trim()]));
+  if (f.id === "feuille") { if (!feuilleOk) return fermer(); if (d.t === "" || d.n === "") return $("#f-err").textContent = "Écris quelque chose d'abord"; const r = feuilleOk(d); if (typeof r === "string") return $("#f-err").textContent = r; if (r === true) return; fermer(); garder(); return rendre(); }
+  if (f.dataset.f === "hope") { const b = f.querySelector("button"); b.disabled = true; b.textContent = "J'ouvre…"; const r = await Hope.ouvrir(new FormData(f).get("code"), true); memo.t = 0;
+    if (r === "ok") { toast("Hope est branché !"); return rendre(); }
+    b.disabled = false; b.textContent = "Brancher"; $("#err-hope").textContent = r === "code" ? "Ce n'est pas le bon code, réessaie." : "Hope ne répond pas. Vérifie le Wi-Fi et réessaie."; return; }
+  if (!d.t) return; S.idees.unshift({id: id(), t: d.t}); garder(); rendre(); toast("C'est gardé !");
+});
+document.addEventListener("input", e => { if (e.target.id === "detail") { V.detail = e.target.value; $("#msg").textContent = message(); $("#ouvrir").href = urlIA(); } });
+document.addEventListener("change", async e => { if (e.target.id !== "remettre" || !e.target.files[0]) return;
+  try { const o = JSON.parse(await e.target.files[0].text()); if (o.v !== 1) throw 0; S = propre(o); garder(); fermer(); rendre(); toast("Ta copie est remise !"); } catch { $("#f-err").textContent = "Ce fichier n'est pas une copie du carnet."; } });
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("#voile").hidden) fermer(); });
+document.addEventListener("focusout", () => setTimeout(() => { if (!/INPUT|TEXTAREA/.test(document.activeElement?.tagName)) scrollTo(0, 0); }, 60));
+
+/* ---------- affichage ---------- */
+const NAV = [["accueil", "Accueil", C.miel], ["assistant", "Assistant", C.rose2], ["edt", "Emploi du temps", C.rose2], ["hope", "Hope", C.miel2], ["quotidien", "Quotidien", C.miel2], ["bona", "Bona"], ["sous", "Mes sous", C.rose2], ["idees", "Idées", C.eau2], ["aube", "Mon aube"], ["procreate", "Procreate"]];
+function nav(){
+  const p = V.page === "session" ? "accueil" : V.page; let pret = false; try { pret = localStorage.getItem("mon-carnet-procreate") === "1"; } catch {}
+  $("#nav").innerHTML = NAV.map(([n, t, c]) => { const q = `${icone(n)}<span>${t}</span>`;
+    if (n === "bona" || n === "aube") return `<a class="o" href="${LIENS[n]}" target="_blank" rel="noopener">${q}</a>`;
+    if (n === "procreate") return pret ? `<a class="o" href="${LIENS.procreate}">${q}</a>` : `<button class="o" data-a="procreate">${q}</button>`;
+    return `<button class="o ${p === n ? "on" : ""}" ${p === n ? `aria-current="page" style="--c:${c}"` : ""} data-a="page:${n}">${q}</button>`; }).join("") + `<button class="sosb" data-a="page:sos" ${p === "sos" ? `aria-current="page"` : ""}>${etoile(C.miel2, 24)}Besoin<br>de calme</button>`;
+}
+function rendre(){
+  jour(); const m = $("#main"), meme = m.dataset.p === V.page, haut = meme ? [...m.querySelectorAll(".defile")].map(x => x.scrollTop) : [], foc = meme && m.contains(document.activeElement) ? document.activeElement.dataset?.a : null;
+  const [g, d] = P[V.page](); m.innerHTML = `<div class="g-col">${g}</div><div class="d-col">${d}</div>`; m.dataset.p = V.page; nav(); joli(m);
+  m.querySelectorAll(".defile").forEach((x, i) => { if (haut[i]) x.scrollTop = haut[i]; });
+  if (foc) m.querySelector(`[data-a="${CSS.escape(foc)}"]`)?.focus({preventScroll: true});
+  if (!meme && V.page === "edt") m.querySelector(".ici")?.scrollIntoView({block: "center"});
+  tic();
+}
+function joli(n){ const w = document.createTreeWalker(n, 4); while (w.nextNode()) { const t = w.currentNode; if (t.data.includes("'")) t.data = t.data.replace(/'/g, "’"); } }   // belles apostrophes
+function aller(p){ V.page = P[p] ? p : "accueil"; V.sens = 0; t0 = Date.now(); garder(); rendre(); veille(); }
+const heure = () => new Date().toLocaleTimeString("fr-FR", {hour: "2-digit", minute: "2-digit"});
+let t0 = Date.now(), vit = 0, angle = 0, dernier = "";
+function tic(){
+  const h = $("#heure"); if (h && h.textContent !== heure()) h.textContent = heure();
+  const s = S.session; if (V.page === "session" && s) { const r = resteSec(s), n = Math.ceil(r / 60); $("#reste").textContent = s.i >= s.etapes.length ? "Bravo !" : r ? `Encore ${n} min` : "Pause méritée !"; $("#niveau").setAttribute("y", 24 * (1 - r / s.duree)); if (!r && s.fin) { s.fin = 0; s.reste = 0; garder(); toast("C'est l'heure de la pause !"); } }
+}
+const calme = matchMedia("(prefers-reduced-motion: reduce)");
+function anime(){
+  if (V.page === "sos") {
+    if (V.sos === 0) { const t = ((Date.now() - t0) % 10000) / 5000, u = t < 1 ? t : 2 - t, b = $("#bulle"); if (b) { b.style.transform = `scale(${calme.matches ? .8 : .55 + .45 * (.5 - Math.cos(u * Math.PI) / 2)})`; const c = t < 1 ? "Inspire" : "Souffle", dd = (t < 1 ? "Doucement, par le nez… " : "Doucement, par la bouche… ") + (Math.floor(t % 1 * 5) + 1); if ($("#cons").textContent !== c) $("#cons").textContent = c; if ($("#consd").textContent !== dd) $("#consd").textContent = dd; } }
+    else if (V.sos === 1 && Math.abs(vit) > .05) { vit *= .988; angle = (angle + vit) % 360; $("#toupie")?.setAttribute("transform", `rotate(${angle})`); }
+  }
+  requestAnimationFrame(anime);
+}
+let verrou = null;
+async function veille(){ const v = V.page === "session" || V.page === "sos"; try { if (v && !verrou && !document.hidden) { verrou = await navigator.wakeLock?.request("screen"); verrou?.addEventListener("release", () => { verrou = null; }); } else if (!v && verrou) await verrou.release(); } catch { verrou = null; } }
+function taille(){ const cs = getComputedStyle(document.body), sup = parseFloat(cs.paddingTop) || 0, w = innerWidth, h = innerHeight - sup, k = Math.min(w / 1194, h / 834); $("#scene").style.transform = `translate(${(w - 1194 * k) / 2}px,${sup + (h - 834 * k) / 2}px) scale(${k})`; }
+let derniereMaj = 0;
+async function chargerHope(dire){ const c = Hope.codeGarde(); if (!c) return; const r = await Hope.ouvrir(c, false); derniereMaj = Date.now(); memo.t = 0; if (r === "ok") { if (!saisie()) rendre(); } if (dire) toast(r === "ok" ? "Hope est à jour !" : "Hope ne répond pas, vérifie le Wi-Fi"); }
+const saisie = () => /INPUT|TEXTAREA/.test(document.activeElement?.tagName) || !$("#voile").hidden;
+
+const st = (x, y, k, c) => `<path transform="translate(${x} ${y}) scale(${k})" fill="${c}" d="${SP}"/>`;
+$("#etoiles").innerHTML = st(1160, 300, .92, C.miel2) + st(1040, 6, .83, C.miel2) + st(1016, 806, .67, C.miel2);
+$("#anneaux").innerHTML = [84, 194, 304, 414, 524, 634, 744].map(y => `<rect x="482" y="${y}" width="50" height="13" rx="6.500" fill="${C.miel}"/><rect x="486" y="${y + 3}" width="36" height="3" rx="1.500" fill="#fff" fill-opacity=".75"/>`).join("");
+addEventListener("resize", taille); taille(); rendre(); anime(); chargerHope();
+let minute = heure();
+setInterval(() => { tic(); if (heure() !== minute) { minute = heure(); if (S.jour.date !== today()) V.j = 0; if (!saisie() && ["accueil", "edt"].includes(V.page)) rendre(); if (Date.now() - derniereMaj > 6e5) chargerHope(); } }, 1000);
+document.addEventListener("visibilitychange", () => { if (document.hidden) return; veille(); if (!saisie()) rendre(); if (Date.now() - derniereMaj > 6e4) chargerHope(); });
+navigator.storage?.persist?.().catch(() => {});
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+})();

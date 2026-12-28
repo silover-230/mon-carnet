@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Mon carnet</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://ntfy.sh; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#b4cfca">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Mon carnet">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<link rel="preload" href="elsie.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="scene">
+  <svg class="fond" aria-hidden="true" viewBox="0 0 1194 834" id="etoiles"></svg>
+  <nav id="nav" aria-label="Mes pages"></nav>
+  <div class="cuir"></div><div class="page g"></div><div class="page d"></div>
+  <svg class="fond" aria-hidden="true" viewBox="0 0 1194 834" id="anneaux"></svg>
+  <main id="main"></main>
+  <div id="voile" hidden><form id="feuille" class="boite" role="dialog" aria-modal="true" aria-labelledby="f-titre"></form></div>
+  <div id="toast" role="status"></div>
+</div>
+<noscript>Ce carnet a besoin de JavaScript.</noscript>
+<script src="icones.js"></script>
+<script src="hope.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
