@@ -218,7 +218,7 @@ function feuille(o){
   $("#feuille").innerHTML = `<h2 id="f-titre" style="font-size:36px">${esc(o.titre)}</h2>${o.texte ? `<div>${o.texte}</div>` : ""}${o.haut || ""}${(o.champs || []).map(c => `<label>${esc(c.l)}<input class="champ" name="${c.n}" type="${c.type || "text"}" ${c.type === "date" ? "" : `autocomplete="off" maxlength="200"`} ${c.mode ? `inputmode="${c.mode}"` : ""} value="${esc(c.v ?? "")}" placeholder="${esc(c.p || "")}" ${c.opt ? "" : "required"}></label>`).join("")}<div role="alert" id="f-err"></div><div class="rang">${o.ok ? `<button class="b n" style="flex:1">${esc(o.oui || "Garder")}</button>` : ""}<button type="button" class="b" style="flex:${o.ok ? "none" : 1}" data-a="fermer">${o.ok ? "Annuler" : "Fermer"}</button></div>`;
   joli($("#feuille")); $("#voile").hidden = false; const p = $("#feuille input"); if (p) p.focus(); else $("#feuille button").focus();
 }
-function fermer(){ $("#voile").hidden = true; feuilleOk = null; if (avant && document.contains(avant)) avant.focus(); }
+function fermer(){ if (!$("#voile").hidden && $("#f-titre")?.textContent === "Bonjour !") rendre(); $("#voile").hidden = true; feuilleOk = null; if (avant && document.contains(avant)) avant.focus(); }
 const listeF = (cle, act) => S[cle].length ? `<div class="col defile" style="gap:8px;max-height:270px;padding:2px">${S[cle].map((x, i) => `<div class="ligne" style="padding:6px 16px"><b style="flex:1">${esc(x.t ?? x)}</b><button type="button" class="lien" data-a="${act}:${i}">Enlever</button></div>`).join("")}</div>` : "";
 const F = {
   envies: () => feuille({titre: "Mes envies", texte: "Ce qui te fait du bien. Le carnet t'en propose une par jour.", haut: listeF("envies", "envieno"), champs: [{n: "t", l: "Une envie", p: "Jouer de la guitare"}], oui: "Ajouter", ok: f => { S.envies.push({id: id(), t: f.t}); garder(); rendre(); F.envies(); return true; }}),
@@ -232,6 +232,7 @@ const F = {
   envie: () => S.envie ? feuille({titre: S.envie.n, texte: Date.now() - S.envie.t > 864e5 ? "Tu y as repensé. Encore envie ?" : "Laisse passer une nuit, tu décideras demain.", haut: `<div class="rang"><button type="button" class="b" style="flex:1" data-a="envieoui">Je le prends</button><button type="button" class="b" style="flex:1" data-a="enviefin">Plus envie</button></div>`})
     : feuille({titre: "J'y repense demain", texte: "Pose ton envie d'achat ici, et laisse passer une nuit.", champs: [{n: "n", l: "Quoi ?", p: "Un sac"}, {n: "p", l: "Prix, si tu le connais", mode: "decimal", opt: 1}], ok: f => { S.envie = {n: f.n, p: nombre(f.p) || 0, t: Date.now()}; }}),
   contact: () => feuille({titre: "Ma personne", texte: "Quelqu'un à qui tu peux parler quand ça ne va pas. Ça reste sur cette tablette.", champs: [{n: "nom", l: "Son prénom", v: S.contact?.nom}, {n: "tel", l: "Son numéro", type: "tel", v: S.contact?.tel}], ok: f => { if (f.tel.replace(/\D/g, "").length < 3) return "Vérifie le numéro"; S.contact = {nom: f.nom, tel: f.tel}; }}),
+  matin: () => { const J = jour(), c = choses()[0]; feuille({titre: "Bonjour !", texte: "On se réveille doucement.", haut: `<b>Ma nuit</b><div class="rang">${["Reposante", "Moyenne", "Courte"].map(x => pi(x, J.nuit === x, "matinnuit:" + x, C.miel2)).join("")}</div><b>Pour commencer</b><div class="rang">${pi("Un verre d'eau", J.eau > 0, "matineau", C.eau)}</div>${c ? `<div>Aujourd'hui, juste une chose : <b>${esc(c.titre)}</b>. Mais plus tard, prends ton temps.</div>` : ""}`}); },
   procreate: () => feuille({titre: "Ouvrir Procreate", texte: `À préparer une seule fois, dans l'app Raccourcis de ta tablette :<ol style="margin:10px 0 0;padding-left:26px;line-height:1.6"><li>Touche + pour créer un raccourci</li><li>Choisis « Ouvrir l'app », puis Procreate</li><li>Nomme-le exactement <b>Procreate</b></li></ol>`, haut: `<a class="b n" href="${LIENS.procreate}" data-a="procreateok">C'est prêt, ouvrir</a>`}),
   reglages: () => feuille({titre: "Réglages", texte: `Tout ce que tu écris ici reste sur cette tablette. Fais une copie de temps en temps : si tu supprimes l'appli, tout part avec elle.`, haut: `<div class="col" style="gap:10px"><button type="button" class="b" data-a="copie">Enregistrer une copie</button><label class="b" style="flex-direction:row" tabindex="0">Remettre une copie<input id="remettre" type="file" accept="application/json,.json" style="position:absolute;opacity:0;width:1px;height:1px"></label>${Hope.ok() ? `<button type="button" class="b" data-a="hopemaj">Actualiser Hope</button><button type="button" class="b" data-a="hopeno">Débrancher Hope</button>` : `<button type="button" class="b" data-a="page:hope">Brancher Hope</button>`}</div>`})
 };
@@ -252,12 +253,31 @@ function edtFrais(){   // si l'emploi du temps est connecté : il se met à jour
 }
 addEventListener("storage", e => { if (e.key !== "emploi-du-temps-v1") return; memo.t = 0; if (!ouvert && !saisie()) rendre(); });
 
+/* ---------- Mon aube : en plein écran, dans le carnet ---------- */
+let nuit = false;
+const teinte = n => { document.documentElement.style.background = document.body.style.background = n ? "#000" : ""; $('meta[name="theme-color"]').content = n ? "#000000" : "#b4cfca"; };
+function aube(){
+  const c = $("#aube"); if (!$("#site-aube")) { const f = document.createElement("iframe"); f.id = "site-aube"; f.title = "Mon aube"; f.allow = "screen-wake-lock; fullscreen; autoplay"; f.src = LIENS.aube; c.append(f); }
+  fermer(); fermerCadre(); $("#toast").classList.remove("on"); c.hidden = false; $("#scene").inert = true; teinte(true);
+}
+function fermerAube(){ nuit = false; $("#aube").hidden = true; $("#site-aube")?.remove(); $("#aube-retour").hidden = false; $("#scene").inert = false; teinte(false); aller("accueil"); }
+addEventListener("message", e => {
+  if (e.origin !== location.origin || e.source !== $("#site-aube")?.contentWindow) return; const m = e.data?.aube;
+  if (m === "pret") $("#aube-retour").hidden = true;
+  else if (m === "nuit" || m === "jour") { nuit = m === "nuit"; veille(); }
+  else if (m === "retour") fermerAube();
+  else if (m === "matin") { V.j = 0; fermerAube(); chargerHope(); edtFrais(); F.matin(); }
+});
+const reveilArme = () => { try { const a = JSON.parse(localStorage.getItem("mon-aube-1"))?.arme; return !!a && Date.now() - a.cible < 72e5; } catch { return false; } };
+
 /* ---------- gestes ---------- */
 const bascule = (o, k) => { if (o[k]) delete o[k]; else o[k] = 1; };
 const G = {
   page: x => { fermer(); fermerCadre(); aller(x); }, cadre: x => { cadre(x); return false; }, retour: () => { fermerCadre(); }, fermer, autre: () => { V.autre++; }, partir: () => { const l = choses(); if (l.length) partir(l[V.autre % l.length]); },
   eau: x => { const J = jour(); J.eau = J.eau === +x ? x - 1 : +x; }, repas: x => bascule(jour().repas, x), soin: x => bascule(jour().soin, x), zone: x => bascule(jour().zones, x),
   humeur: x => { const J = jour(); J.humeur = J.humeur === x ? "" : x; note(); if (J.humeur === "Mal" || J.humeur === "Bof") toast("On y va doucement. Besoin de calme est juste là"); }, nuit: x => { const J = jour(); J.nuit = J.nuit === x ? "" : x; note(); },
+  aube: () => { aube(); return false; }, aubefin: () => { fermerAube(); return false; },
+  matinnuit: x => { jour().nuit = x; note(); garder(); F.matin(); return false; }, matineau: () => { const J = jour(); J.eau = J.eau ? 0 : 1; garder(); rendre(); F.matin(); return false; },
   tache: () => { S.tacheNo++; }, tacheok: () => { S.tacheNo++; S.etoiles++; toast("Une étoile de plus !"); },
   oubliok: x => { S.oublis = S.oublis.filter(o => o.id !== x); toast("C'est fait !"); },
   jour: x => { V.j = +x; }, coche: x => { const oui = !Hope.estFait(x); Hope.cocher(x, oui); if (oui) { S.etoiles++; Hope.commence(); toast("Bravo !"); } },
@@ -308,7 +328,7 @@ const NAV = [["accueil", "Accueil", C.miel], ["assistant", "Assistant", C.rose2]
 function nav(){
   const p = V.page === "session" ? "accueil" : V.page; let pret = false; try { pret = localStorage.getItem("mon-carnet-procreate") === "1"; } catch {}
   $("#nav").innerHTML = NAV.map(([n, t, c]) => { const q = `${icone(n)}<span>${t}</span>`;
-    if (n === "aube") return `<a class="o" href="${LIENS[n]}" target="_blank" rel="noopener">${q}</a>`;
+    if (n === "aube") return `<button class="o" data-a="aube">${q}</button>`;
     if (n === "procreate") return pret ? `<a class="o" href="${LIENS.procreate}">${q}</a>` : `<button class="o" data-a="procreate">${q}</button>`;
     return `<button class="o ${p === n ? "on" : ""}" ${p === n ? `aria-current="page" style="--c:${c}"` : ""} data-a="page:${n}">${q}</button>`; }).join("") + `<button class="sosb" data-a="page:sos" ${p === "sos" ? `aria-current="page"` : ""}>${etoile(C.miel2, 24)}Besoin<br>de calme</button>`;
 }
@@ -337,7 +357,7 @@ function anime(){
   requestAnimationFrame(anime);
 }
 let verrou = null;
-async function veille(){ const v = V.page === "session" || V.page === "sos"; try { if (v && !verrou && !document.hidden) { verrou = await navigator.wakeLock?.request("screen"); verrou?.addEventListener("release", () => { verrou = null; }); } else if (!v && verrou) await verrou.release(); } catch { verrou = null; } }
+async function veille(){ const v = nuit || V.page === "session" || V.page === "sos"; try { if (v && !verrou && !document.hidden) { verrou = await navigator.wakeLock?.request("screen"); verrou?.addEventListener("release", () => { verrou = null; }); } else if (!v && verrou) await verrou.release(); } catch { verrou = null; } }
 function taille(){ const cs = getComputedStyle(document.body), sup = parseFloat(cs.paddingTop) || 0, w = innerWidth, h = innerHeight - sup, k = Math.min(w / 1194, h / 834); $("#scene").style.transform = `translate(${(w - 1194 * k) / 2}px,${sup + (h - 834 * k) / 2}px) scale(${k})`; }
 let derniereMaj = 0;
 async function chargerHope(dire){ const c = Hope.codeGarde(); if (!c) return; const r = await Hope.ouvrir(c, false); derniereMaj = Date.now(); memo.t = 0; if (r === "ok") { if (!saisie()) rendre(); } if (dire) toast(r === "ok" ? "Hope est à jour !" : "Hope ne répond pas, vérifie le Wi-Fi"); }
@@ -346,10 +366,10 @@ const saisie = () => /INPUT|TEXTAREA/.test(document.activeElement?.tagName) || !
 const st = (x, y, k, c) => `<path transform="translate(${x} ${y}) scale(${k})" fill="${c}" d="${SP}"/>`;
 $("#etoiles").innerHTML = st(1160, 300, .92, C.miel2) + st(1040, 6, .83, C.miel2) + st(1016, 806, .67, C.miel2);
 $("#anneaux").innerHTML = [84, 194, 304, 414, 524, 634, 744].map(y => `<rect x="482" y="${y}" width="50" height="13" rx="6.500" fill="${C.miel}"/><rect x="486" y="${y + 3}" width="36" height="3" rx="1.500" fill="#fff" fill-opacity=".75"/>`).join("");
-addEventListener("resize", taille); taille(); rendre(); anime(); chargerHope(); edtFrais();
+addEventListener("resize", taille); taille(); rendre(); anime(); chargerHope(); edtFrais(); if (reveilArme()) aube();
 let minute = heure();
-setInterval(() => { tic(); if (heure() !== minute) { minute = heure(); if (S.jour.date !== today()) V.j = 0; if (!saisie() && ["accueil", "edt"].includes(V.page)) rendre(); if (Date.now() - derniereMaj > 6e5) chargerHope(); } }, 1000);
-document.addEventListener("visibilitychange", () => { if (document.hidden) return; veille(); if (!saisie()) rendre(); if (Date.now() - derniereMaj > 6e4) { chargerHope(); edtFrais(); } });
+setInterval(() => { if (nuit) return; tic(); if (heure() !== minute) { minute = heure(); if (S.jour.date !== today()) V.j = 0; if (!saisie() && ["accueil", "edt"].includes(V.page)) rendre(); if (Date.now() - derniereMaj > 6e5) chargerHope(); } }, 1000);
+document.addEventListener("visibilitychange", () => { if (document.hidden) return; veille(); if (nuit) return; if (!saisie()) rendre(); if (Date.now() - derniereMaj > 6e4) { chargerHope(); edtFrais(); } });
 navigator.storage?.persist?.().catch(() => {});
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 })();
