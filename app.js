@@ -3,7 +3,7 @@
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const CLE = "mon-carnet-v1";
-const LIENS = {bona:"https://claude.ai/artifact/NomeeRuJyGa5tZickh1WaX", edt:"../emploi-du-temps/", hope:"../Hope/", aube:"../mon-aube/", procreate:"shortcuts://run-shortcut?name=Procreate"};
+const LIENS = {edt:"../emploi-du-temps/", hope:"../Hope/", aube:"../mon-aube/", procreate:"shortcuts://run-shortcut?name=Procreate"};
 const SP = "M12 0c1 7.500 4.500 11 12 12-7.500 1-11 4.500-12 12-1-7.500-4.500-11-12-12 7.500-1 11-4.500 12-12Z";
 const etoile = (c, t = 62, x = "") => `<svg aria-hidden="true" width="${t}" height="${t}" viewBox="0 0 24 24" style="flex:none;${x}"><path d="${SP}" fill="${c}"/></svg>`;
 const C = {rose:"#e6a0a9", rose2:"#f4cfd1", miel:"#e8bb7c", miel2:"#f4ddb0", eau:"#93c3bc", eau2:"#c2dfd9"};
@@ -37,8 +37,8 @@ const maj1 = s => s.charAt(0).toUpperCase() + s.slice(1);
 const V = {page: "accueil", autre: 0, j: 0, montant: 5, cat: "Manger", ia: 0, iaT: 0, sos: 0, sens: 0, pop: {}, brouillon: "", detail: ""};
 let toastT;
 function toast(t){ const e = $("#toast"); e.textContent = t; e.classList.add("on"); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove("on"), 2600); }
-const icone = (n, gros) => { const im = {hope:"hope.png", edt:"edt.png", bona:"bona.png", aube:"aube.png"}[n];
-  return `<span class="ic ${gros ? "gros" : ""} ${n === "bona" ? "rond" : ""}">${im ? `<img src="${im}" alt="">` : ICONES[n]}</span>`; };
+const icone = (n, gros) => { const im = {hope:"hope.png", edt:"edt.png", aube:"aube.png"}[n];
+  return `<span class="ic ${gros ? "gros" : ""} ">${im ? `<img src="${im}" alt="">` : ICONES[n]}</span>`; };
 const tete = (n, titre, sous) => `<header class="tete">${icone(n, 1)}<div style="min-width:0"><h1>${titre}</h1><div>${sous}</div></div></header>`;
 const pi = (txt, on, act, coul) => `<button class="pi ${on ? "on" : ""}" aria-pressed="${!!on}" data-a="${act}" ${coul ? `style="--p:${coul}"` : ""}>${esc(txt)}${on ? " ✓" : ""}</button>`;
 const branche = () => `<div class="boite miel col" style="gap:16px"><h2>Brancher Hope</h2><div>Tape ton code Hope une seule fois. Il reste sur cette tablette.</div>
@@ -87,7 +87,7 @@ P.accueil = () => {
   return [`<div style="display:flex;align-items:center;justify-content:space-between;height:112px;flex:none"><div id="heure" style="font:900 100px/1 Elsie,Georgia,serif;letter-spacing:-2px">${heure()}</div><div style="text-align:right"><div class="t" style="font-size:34px">${maj1(d.toLocaleDateString("fr-FR", {weekday: "long"}))}</div><b style="font-size:20px">${d.toLocaleDateString("fr-FR", {day: "numeric", month: "long"})}</b>${vac ? `<div class="doux">${esc(vac.nom)}</div>` : ""}</div></div>
     <section class="plein" style="min-height:0"><div style="display:flex;justify-content:space-between;align-items:center"><h2 style="font-size:40px">Ma journée</h2><button class="lien" data-a="reglages">Réglages</button></div><div style="margin-top:12px">${suite}</div></section>
     <div class="rang" style="height:112px;flex:none"><button class="boite x" style="text-align:left;padding:14px 18px;border-radius:30px" data-a="envies"><div>Une envie</div><div class="l2" style="font-size:20px;font-weight:700">${env ? esc(env) : "Ajouter les tiennes"}</div></button>
-    <a class="boite x" style="padding:14px 16px;border-radius:30px;display:flex;align-items:center;gap:12px" href="${LIENS.bona}" target="_blank" rel="noopener">${icone("bona")}<span>Mes repas<br><b style="font-size:20px">Ouvrir Bona</b></span></a></div>`,
+    </div>`,
   `<section class="boite rose col" style="height:362px;flex:none;justify-content:space-between;border-radius:40px">${etoile("#fdf9f1", 32, "position:absolute;right:30px;top:24px")}<b style="font-size:20px">Juste une chose</b>
     ${c ? `<div><h2 class="l2" style="font-size:40px;padding-bottom:4px">${esc(c.titre)}</h2>${c.detail ? `<div class="l2" style="margin-top:8px;font-size:19px">${esc(c.detail)}</div>` : ""}</div><div style="font-size:19px">Premier geste :<br><b>${esc(c.geste)}</b></div>
     <div class="rang"><button class="b n" style="flex:1;height:60px" data-a="partir">C'est parti, ${c.min} min</button>${ch.length > 1 ? `<button class="b" data-a="autre">Autre</button>` : ""}</div>` : `<h2 style="font-size:40px">Rien à faire.<br>Respire !</h2><div></div>`}</section>
@@ -304,11 +304,11 @@ document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("#voile
 document.addEventListener("focusout", () => setTimeout(() => { if (!/INPUT|TEXTAREA/.test(document.activeElement?.tagName)) scrollTo(0, 0); }, 60));
 
 /* ---------- affichage ---------- */
-const NAV = [["accueil", "Accueil", C.miel], ["assistant", "Assistant", C.rose2], ["edt", "Emploi du temps", C.rose2], ["hope", "Hope", C.miel2], ["quotidien", "Quotidien", C.miel2], ["bona", "Bona"], ["sous", "Mes sous", C.rose2], ["idees", "Idées", C.eau2], ["aube", "Mon aube"], ["procreate", "Procreate"]];
+const NAV = [["accueil", "Accueil", C.miel], ["assistant", "Assistant", C.rose2], ["edt", "Emploi du temps", C.rose2], ["hope", "Hope", C.miel2], ["quotidien", "Quotidien", C.miel2], ["sous", "Mes sous", C.rose2], ["idees", "Idées", C.eau2], ["aube", "Mon aube"], ["procreate", "Procreate"]];
 function nav(){
   const p = V.page === "session" ? "accueil" : V.page; let pret = false; try { pret = localStorage.getItem("mon-carnet-procreate") === "1"; } catch {}
   $("#nav").innerHTML = NAV.map(([n, t, c]) => { const q = `${icone(n)}<span>${t}</span>`;
-    if (n === "bona" || n === "aube") return `<a class="o" href="${LIENS[n]}" target="_blank" rel="noopener">${q}</a>`;
+    if (n === "aube") return `<a class="o" href="${LIENS[n]}" target="_blank" rel="noopener">${q}</a>`;
     if (n === "procreate") return pret ? `<a class="o" href="${LIENS.procreate}">${q}</a>` : `<button class="o" data-a="procreate">${q}</button>`;
     return `<button class="o ${p === n ? "on" : ""}" ${p === n ? `aria-current="page" style="--c:${c}"` : ""} data-a="page:${n}">${q}</button>`; }).join("") + `<button class="sosb" data-a="page:sos" ${p === "sos" ? `aria-current="page"` : ""}>${etoile(C.miel2, 24)}Besoin<br>de calme</button>`;
 }
