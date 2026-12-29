@@ -21,7 +21,7 @@ function lire(){ try { return propre(JSON.parse(localStorage.getItem(CLE))); } c
 function garder(){ try { localStorage.setItem(CLE, JSON.stringify(S)); } catch { toast("Oups, la tablette n'a pas pu enregistrer"); } }
 const today = () => Hope.iso(Hope.auj());
 function jour(){   // tout repart à zéro chaque matin
-  if (S.jour.date !== today()) S.jour = {date: today(), eau: 0, repas: {}, soin: {}, zones: {}};
+  if (S.jour.date !== today()) S.jour = {date: today(), ml: 0, repas: {}, soin: {}, zones: {}};
   return S.jour;
 }
 const min = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); };
@@ -32,6 +32,8 @@ const nombre = s => { const n = parseFloat(String(s).replace(/\s/g, "").replace(
 const id = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 const lundi = () => { const d = Hope.auj(); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d; };
 const maj1 = s => s.charAt(0).toUpperCase() + s.slice(1);
+
+const litres = ml => ml < 1000 ? ml + " ml" : (ml / 1000).toLocaleString("fr-FR") + " L";
 
 /* ---------- vue (non enregistrée) ---------- */
 const V = {page: "accueil", autre: 0, j: 0, montant: 5, cat: "Manger", ia: 0, iaT: 0, sos: 0, sens: 0, pop: {}, brouillon: "", detail: ""};
@@ -91,8 +93,8 @@ P.accueil = () => {
   `<section class="boite rose col" style="height:362px;flex:none;justify-content:space-between;border-radius:40px">${etoile("#fdf9f1", 32, "position:absolute;right:30px;top:24px")}<b style="font-size:20px">Juste une chose</b>
     ${c ? `<div><h2 class="l2" style="font-size:40px;padding-bottom:4px">${esc(c.titre)}</h2>${c.detail ? `<div class="l2" style="margin-top:8px;font-size:19px">${esc(c.detail)}</div>` : ""}</div><div style="font-size:19px">Premier geste :<br><b>${esc(c.geste)}</b></div>
     <div class="rang"><button class="b n" style="flex:1;height:60px" data-a="partir">C'est parti, ${c.min} min</button>${ch.length > 1 ? `<button class="b" data-a="autre">Autre</button>` : ""}</div>` : `<h2 style="font-size:40px">Rien à faire.<br>Respire !</h2><div></div>`}</section>
-   <section class="boite col plein" style="justify-content:space-between"><div style="display:flex;justify-content:space-between;align-items:baseline"><h2 style="font-size:29px">Prendre soin de moi</h2><span>${J.eau} sur 8</span></div>
-    <div style="display:flex;justify-content:space-between" role="group" aria-label="Verres d'eau">${[...Array(8)].map((_, i) => `<button aria-label="Verre ${i + 1}" aria-pressed="${i < J.eau}" data-a="eau:${i + 1}" style="padding:4px 3px"><svg aria-hidden="true" width="36" height="46" viewBox="0 0 36 46"><path d="M5 4H31L28 40Q27.500 43 24 43H12Q8.500 43 8 40Z" fill="#fff"/>${i < J.eau ? `<path d="M6.300 17H29.700L27.600 40Q27 42 24 42H12Q9 42 8.400 40Z" fill="${C.eau}"/>` : ""}<path d="M5 4H31L28 40Q27.500 43 24 43H12Q8.500 43 8 40Z" fill="none" stroke="#2f4b4d" stroke-width="3.500" stroke-linejoin="round"/></svg></button>`).join("")}</div>
+   <section class="boite col plein" style="justify-content:space-between"><div style="display:flex;justify-content:space-between;align-items:baseline"><h2 style="font-size:29px">Prendre soin de moi</h2><span>${litres(J.ml || 0)} sur 1,5 L</span></div>
+    <div style="display:flex;justify-content:space-around" role="group" aria-label="Mes gourdes d'eau, 500 ml chacune">${[0, 1, 2].map(i => { const k = Math.max(0, Math.min(2, (J.ml || 0) / 250 - i * 2)), h = k * 17; return `<button aria-label="Gourde ${i + 1}, ${["vide", "à moitié bue", "finie"][k]}" data-a="gourde:${i}" style="padding:0 14px;display:flex;align-items:center;gap:8px"><svg aria-hidden="true" width="36" height="58" viewBox="0 0 36 58"><defs><clipPath id="go${i}"><path d="M10 14H26C30 18 31 21 31 26V48Q31 55 24 55H12Q5 55 5 48V26C5 21 6 18 10 14Z"/></clipPath></defs><path d="M10 14H26C30 18 31 21 31 26V48Q31 55 24 55H12Q5 55 5 48V26C5 21 6 18 10 14Z" fill="#fff"/><rect clip-path="url(#go${i})" x="0" y="${55 - h}" width="36" height="${h}" fill="${C.eau}"/><path d="M10 14H26C30 18 31 21 31 26V48Q31 55 24 55H12Q5 55 5 48V26C5 21 6 18 10 14Z" fill="none" stroke="#2f4b4d" stroke-width="3.500" stroke-linejoin="round"/><rect x="11" y="3" width="14" height="9" rx="3.500" fill="${C.miel}" stroke="#2f4b4d" stroke-width="3"/></svg><b>${["", "½", "✓"][k]}</b></button>`; }).join("")}</div>
     <div>J'ai mangé</div><div class="rang">${["Matin", "Midi", "Goûter", "Soir"].map(x => pi(x, J.repas[x], "repas:" + x, C.rose)).join("")}</div>
     <div>Et aussi</div><div class="rang">${["Bouger", "Dehors", "Souffler"].map(x => pi(x, J.soin[x], "soin:" + x, C.eau)).join("")}</div></section>`];
 };
@@ -232,7 +234,7 @@ const F = {
   envie: () => S.envie ? feuille({titre: S.envie.n, texte: Date.now() - S.envie.t > 864e5 ? "Tu y as repensé. Encore envie ?" : "Laisse passer une nuit, tu décideras demain.", haut: `<div class="rang"><button type="button" class="b" style="flex:1" data-a="envieoui">Je le prends</button><button type="button" class="b" style="flex:1" data-a="enviefin">Plus envie</button></div>`})
     : feuille({titre: "J'y repense demain", texte: "Pose ton envie d'achat ici, et laisse passer une nuit.", champs: [{n: "n", l: "Quoi ?", p: "Un sac"}, {n: "p", l: "Prix, si tu le connais", mode: "decimal", opt: 1}], ok: f => { S.envie = {n: f.n, p: nombre(f.p) || 0, t: Date.now()}; }}),
   contact: () => feuille({titre: "Ma personne", texte: "Quelqu'un à qui tu peux parler quand ça ne va pas. Ça reste sur cette tablette.", champs: [{n: "nom", l: "Son prénom", v: S.contact?.nom}, {n: "tel", l: "Son numéro", type: "tel", v: S.contact?.tel}], ok: f => { if (f.tel.replace(/\D/g, "").length < 3) return "Vérifie le numéro"; S.contact = {nom: f.nom, tel: f.tel}; }}),
-  matin: () => { const J = jour(), c = choses()[0]; feuille({titre: "Bonjour !", texte: "On se réveille doucement.", haut: `<b>Ma nuit</b><div class="rang">${["Reposante", "Moyenne", "Courte"].map(x => pi(x, J.nuit === x, "matinnuit:" + x, C.miel2)).join("")}</div><b>Pour commencer</b><div class="rang">${pi("Un verre d'eau", J.eau > 0, "matineau", C.eau)}</div>${c ? `<div>Aujourd'hui, juste une chose : <b>${esc(c.titre)}</b>. Mais plus tard, prends ton temps.</div>` : ""}`}); },
+  matin: () => { const J = jour(), c = choses()[0]; feuille({titre: "Bonjour !", texte: "On se réveille doucement.", haut: `<b>Ma nuit</b><div class="rang">${["Reposante", "Moyenne", "Courte"].map(x => pi(x, J.nuit === x, "matinnuit:" + x, C.miel2)).join("")}</div><b>Pour commencer</b><div class="rang">${pi("Une demi-gourde d'eau", J.ml > 0, "matineau", C.eau)}</div>${c ? `<div>Aujourd'hui, juste une chose : <b>${esc(c.titre)}</b>. Mais plus tard, prends ton temps.</div>` : ""}`}); },
   procreate: () => feuille({titre: "Ouvrir Procreate", texte: `À préparer une seule fois, dans l'app Raccourcis de ta tablette :<ol style="margin:10px 0 0;padding-left:26px;line-height:1.6"><li>Touche + pour créer un raccourci</li><li>Choisis « Ouvrir l'app », puis Procreate</li><li>Nomme-le exactement <b>Procreate</b></li></ol>`, haut: `<a class="b n" href="${LIENS.procreate}" data-a="procreateok">C'est prêt, ouvrir</a>`}),
   reglages: () => feuille({titre: "Réglages", texte: `Tout ce que tu écris ici reste sur cette tablette. Fais une copie de temps en temps : si tu supprimes l'appli, tout part avec elle. Ton journal a sa propre copie, dans ses options.`, haut: `<div class="col" style="gap:10px"><button type="button" class="b" data-a="copie">Enregistrer une copie</button><label class="b" style="flex-direction:row" tabindex="0">Remettre une copie<input id="remettre" type="file" accept="application/json,.json" style="position:absolute;opacity:0;width:1px;height:1px"></label>${Hope.ok() ? `<button type="button" class="b" data-a="hopemaj">Actualiser Hope</button><button type="button" class="b" data-a="hopeno">Débrancher Hope</button>` : `<button type="button" class="b" data-a="page:hope">Brancher Hope</button>`}</div>`})
 };
@@ -283,10 +285,10 @@ const reveilArme = () => { try { const a = JSON.parse(localStorage.getItem("mon-
 const bascule = (o, k) => { if (o[k]) delete o[k]; else o[k] = 1; };
 const G = {
   page: x => { fermer(); fermerCadre(); aller(x); }, cadre: x => { cadre(x); return false; }, retour: () => { fermerCadre(); }, fermer, autre: () => { V.autre++; }, partir: () => { const l = choses(); if (l.length) partir(l[V.autre % l.length]); },
-  eau: x => { const J = jour(); J.eau = J.eau === +x ? x - 1 : +x; }, repas: x => bascule(jour().repas, x), soin: x => bascule(jour().soin, x), zone: x => bascule(jour().zones, x),
+  gourde: x => { const J = jour(), ml = J.ml || 0, bas = x * 500; J.ml = ml >= bas + 500 ? bas : ml >= bas ? ml + 250 : bas + 250; if (J.ml === 1500) toast("3 gourdes, bravo !"); }, repas: x => bascule(jour().repas, x), soin: x => bascule(jour().soin, x), zone: x => bascule(jour().zones, x),
   humeur: x => { const J = jour(); J.humeur = J.humeur === x ? "" : x; note(); if (J.humeur === "Mal" || J.humeur === "Bof") toast("On y va doucement. Besoin de calme est juste là"); }, nuit: x => { const J = jour(); J.nuit = J.nuit === x ? "" : x; note(); },
   journal: () => { journal(); return false; }, aube: () => { aube(); return false; }, aubefin: () => { fermerAube(); return false; },
-  matinnuit: x => { jour().nuit = x; note(); garder(); F.matin(); return false; }, matineau: () => { const J = jour(); J.eau = J.eau ? 0 : 1; garder(); rendre(); F.matin(); return false; },
+  matinnuit: x => { jour().nuit = x; note(); garder(); F.matin(); return false; }, matineau: () => { const J = jour(); J.ml = J.ml ? 0 : 250; garder(); rendre(); F.matin(); return false; },
   tache: () => { S.tacheNo++; }, tacheok: () => { S.tacheNo++; S.etoiles++; toast("Une étoile de plus !"); },
   oubliok: x => { S.oublis = S.oublis.filter(o => o.id !== x); toast("C'est fait !"); },
   jour: x => { V.j = +x; }, coche: x => { const oui = !Hope.estFait(x); Hope.cocher(x, oui); if (oui) { S.etoiles++; Hope.commence(); toast("Bravo !"); } },
