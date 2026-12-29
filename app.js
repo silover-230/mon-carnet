@@ -380,5 +380,13 @@ let minute = heure();
 setInterval(() => { if (nuit) return; tic(); if (heure() !== minute) { minute = heure(); if (S.jour.date !== today()) V.j = 0; if (!saisie() && ["accueil", "edt"].includes(V.page)) rendre(); if (Date.now() - derniereMaj > 6e5) chargerHope(); } }, 1000);
 document.addEventListener("visibilitychange", () => { if (document.hidden) return; veille(); if (nuit) return; if (!saisie()) rendre(); if (Date.now() - derniereMaj > 6e4) { chargerHope(); edtFrais(); } });
 navigator.storage?.persist?.().catch(() => {});
-if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+/* ---------- mises à jour : le carnet se recharge seul, jamais pendant que tu écris ---------- */
+if ("serviceWorker" in navigator) {
+  let nouveau = false; const avait = !!navigator.serviceWorker.controller;
+  const libre = () => $("#journal").hidden && $("#aube").hidden && $("#voile").hidden && !ouvert && !saisie() && V.page !== "session";
+  const essai = () => { if (nouveau && libre()) { nouveau = false; location.reload(); } };
+  navigator.serviceWorker.addEventListener("controllerchange", () => { if (avait) { nouveau = true; essai(); } });
+  navigator.serviceWorker.register("sw.js").then(r => document.addEventListener("visibilitychange", () => { if (!document.hidden) { r.update().catch(() => {}); essai(); } })).catch(() => {});
+  setInterval(essai, 5000);
+}
 })();
