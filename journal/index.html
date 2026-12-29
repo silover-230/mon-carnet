@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data:; font-src 'self'; style-src 'unsafe-inline'; script-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer"><meta name="robots" content="noindex">
+<title>Mon journal intime</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<style>
+@font-face{font-family:Elsie;src:url(../elsie.woff2) format("woff2");font-weight:900;font-display:swap}
+@font-face{font-family:Outfit;src:url(../outfit.woff2) format("woff2");font-weight:100 900;font-display:swap}
+/* Palette récif : tout part des 8 couleurs de l'image */
+:root{--orchid:#6C2E7B;--coral:#E75480;--tang:#FF8A5B;--amber:#FFC857;--lagoon:#1FA7A6;--ocean:#0D3B66;--lilac:#8B7FD6;--shell:#FFD8C7;--ink:#42184d;--ground:#FFD8C7}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;color-scheme:light;background:var(--ground);color:var(--ink);font:500 16px/1.4 Outfit,system-ui,sans-serif;overflow:hidden;transition:background .5s;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+body.g{--ground:#BDE5E0}
+button{font:inherit;font-weight:700;color:inherit;border:0;background:none;padding:0;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:3px solid var(--ocean);outline-offset:2px}
+button:disabled{opacity:.3;cursor:default}
+svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;display:block}
+[hidden]{display:none!important}
+.glass{background:rgba(255,255,255,.58);-webkit-backdrop-filter:blur(18px) saturate(1.5);backdrop-filter:blur(18px) saturate(1.5);border:1px solid rgba(255,255,255,.85);box-shadow:0 6px 22px rgba(66,24,77,.18),inset 0 1px 1px #fff;border-radius:26px}
+.ic{width:44px;height:44px;display:grid;place-items:center;border-radius:50%;flex:none}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#reef{position:fixed;inset:0;width:100%;height:100%;z-index:-1}
+#app{height:100%;display:grid;grid-template:auto minmax(0,1fr) auto/minmax(0,1fr);gap:8px;padding:8px}
+#top{display:flex;align-items:center;justify-content:space-between;gap:4px 10px;padding:4px 6px;flex-wrap:wrap}
+#tabs{display:flex;background:rgba(66,24,77,.1);border-radius:22px;padding:3px}
+#tabs button{padding:0 16px;height:40px;border-radius:20px}
+#tabs [aria-pressed=true]{background:var(--orchid);color:#fff}
+.g #tabs [aria-pressed=true]{background:var(--ocean)}
+#gauche,#nav,#right{display:flex;align-items:center}
+#when{height:44px;padding:0 6px;min-width:142px;text-align:center;line-height:1.15}
+#when small{display:block;font-weight:500;font-size:13px}
+#beau{display:flex;align-items:center;gap:8px;height:42px;padding:0 16px 0 12px;border-radius:21px;background:var(--ocean);color:#fff;font-size:15px}
+@media(max-width:900px){#beau span{display:none}#beau{width:44px;height:44px;border-radius:50%;padding:0;justify-content:center}}
+#stat{font-size:13px;padding:0 6px;text-align:right}
+@media(max-width:620px){#stat{display:none}#stat.bad{display:block;order:9;width:100%}#tabs button{padding:0 12px}#top{justify-content:center}}
+</style>
+<svg id="reef" aria-hidden="true"></svg>
+<div id="app">
+<header id="top" class="glass">
+  <div id="gauche"><button class="ic" id="retour" aria-label="Retour au carnet"><svg class="i"><path d="M4 11.500L12 4l8 7.500M6.500 10v9h11v-9"/></svg></button>
+  <div id="tabs" role="group" aria-label="Section">
+    <button id="tj" aria-pressed="true">Journal</button><button id="tg" aria-pressed="false">Gratitude</button>
+  </div></div>
+  <div id="nav">
+    <button class="ic" id="prev" aria-label="Page précédente"><svg class="i"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <button id="when" aria-label="Ouvrir le calendrier"><span id="wd"></span><small id="wp"></small></button>
+    <button class="ic" id="next" aria-label="Page suivante"><svg class="i"><path id="nexti" d="M9 5l7 7-7 7"/></svg></button>
+  </div>
+  <div id="right">
+    <span id="stat" role="status"></span>
+    <button id="beau" aria-label="Rappelle-moi le beau" hidden><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="#FFC857" d="M12 0c1 7.500 4.500 11 12 12-7.500 1-11 4.500-12 12-1-7.500-4.500-11-12-12 7.500-1 11-4.500 12-12Z"/></svg><span>Rappelle-moi le beau</span></button>
+    <button class="ic" id="cal" aria-label="Calendrier et pages"><svg class="i"><rect x="4" y="5" width="16" height="15" rx="4"/><path d="M4 10h16M9 3v4M15 3v4"/></svg></button>
+  </div>
+</header>
+
+<style>
+#stage{overflow:hidden auto;display:grid;place-items:safe center;perspective:2200px;position:relative;scrollbar-width:none;touch-action:none;overscroll-behavior:none}
+#book{position:relative;background:var(--orchid);border-radius:12px 26px 26px 12px;padding:6px 10px 10px 6px;box-shadow:0 18px 40px rgba(66,24,77,.32);transition:background .5s;transform-style:preserve-3d}
+.g #book{background:var(--ocean)}
+#sheet{position:relative;transform-style:preserve-3d}
+#sheet::before{content:"";position:absolute;inset:3px -4px -4px 3px;border-radius:8px 21px 21px 8px;background:#f3ddd3;box-shadow:inset -1px -1px 0 #d9b8ae}
+canvas.pg{position:absolute;inset:0;width:100%;height:100%;border-radius:8px 20px 20px 8px;display:block}
+#main{cursor:crosshair;touch-action:none}
+#live,#hint{pointer-events:none}
+#ghost{transform-origin:left center;z-index:5;pointer-events:none;box-shadow:0 0 30px rgba(66,24,77,.25);will-change:transform}
+#hint{position:absolute;left:12%;right:8%;top:19.5%;color:#7a5b86;font-size:clamp(15px,2.4vw,19px)}
+</style>
+<main id="stage"><div id="book"><div id="sheet">
+  <canvas class="pg" id="main" role="img"></canvas><canvas class="pg" id="live" aria-hidden="true"></canvas>
+  <div id="hint" hidden>Pose ton stylet et écris, comme sur du papier.</div>
+  <canvas class="pg" id="ghost" hidden aria-hidden="true"></canvas>
+</div></div></main>
+
+<style>
+#bar{justify-self:center;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:2px 10px;padding:4px 10px;position:relative;z-index:6}
+#bar>div{display:flex}
+#bar>div+div{border-left:1px solid rgba(66,24,77,.16);padding-left:8px}
+#tools [aria-pressed=true]{background:var(--ink);color:#fff}
+#cols button,#wid button{width:40px;height:44px;display:grid;place-items:center;border-radius:20px}
+#cols i{width:26px;height:26px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(66,24,77,.2)}
+#cols [aria-pressed=true] i{box-shadow:0 0 0 3px #fff,0 0 0 5.5px var(--ink)}
+#wid i{border-radius:9px;background:currentColor;width:22px}
+#wid [aria-pressed=true]{background:rgba(66,24,77,.16)}
+@media(max-width:620px){#bar>div+div{border:0;padding:0}#cols button,#wid button{width:38px}}
+@media(min-aspect-ratio:1/1) and (min-width:700px){
+  #app{grid-template:auto minmax(0,1fr)/auto minmax(0,1fr)}
+  #top{grid-column:1/-1}
+  #bar{order:-1;grid-row:2;grid-column:1;align-self:center;flex-direction:column;flex-wrap:nowrap;padding:10px 8px;gap:8px}
+  #stage{grid-row:2;grid-column:2}
+  #bar>div{display:grid;grid-template-columns:44px 44px;justify-items:center;gap:2px}
+  #bar>div+div{border:0;border-top:1px solid rgba(66,24,77,.16);padding:8px 0 0}
+}
+#menu{position:fixed;z-index:20;width:min(330px,calc(100vw - 24px));padding:12px;background:rgba(255,250,247,.96)}
+#menu .row{display:flex;width:100%;min-height:48px;align-items:center;justify-content:space-between;padding:0 14px;border-radius:18px;text-align:left}
+#menu .row:active{background:rgba(139,127,214,.25)}
+#l-res{cursor:pointer;font-weight:700}#o-res{position:absolute;opacity:0;width:1px;height:1px}
+#menu p{margin:4px 14px 8px;font-size:14px}
+#papers{display:flex;gap:8px;padding:4px 6px 10px}
+#papers button{flex:1;height:44px;border-radius:18px;background:#fff;border:2px solid #e9d6ea}
+#papers [aria-pressed=true]{border-color:var(--orchid);background:#f2e6f5}
+.sw{width:46px;height:28px;border-radius:14px;background:#cdbad2;position:relative;flex:none}
+.sw::after{content:"";position:absolute;width:22px;height:22px;border-radius:50%;background:#fff;top:3px;left:3px;transition:left .15s}
+[aria-pressed=true]>.sw{background:var(--lagoon)}[aria-pressed=true]>.sw::after{left:21px}
+#toast{position:fixed;left:50%;bottom:92px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:12px 20px;border-radius:24px;z-index:40;width:max-content;max-width:calc(100vw - 32px);text-align:center}
+</style>
+<div id="bar" class="glass" role="toolbar" aria-label="Outils d'écriture">
+  <div id="tools">
+    <button class="ic" id="t-pen" aria-label="Stylo"><svg class="i"><path d="M4 20l1.2-5L16 4.2a2.4 2.4 0 013.6 0 2.4 2.4 0 010 3.5L9 18.7z"/><path d="M14 6.500l3.500 3.500"/></svg></button>
+    <button class="ic" id="t-hi" aria-label="Surligneur"><svg class="i"><path d="M8 14l7-10 5 4-8 9H8zM8 14l-3 4h6l1-1M4 21h16"/></svg></button>
+    <button class="ic" id="t-er" aria-label="Gomme"><svg class="i"><path d="M9 19l-5-5a2 2 0 010-3l7-7a2 2 0 013 0l5 5a2 2 0 010 3l-7 7zM8 7.500l8 8M9 19h11"/></svg></button>
+  </div>
+  <div id="cols"></div>
+  <div id="wid"></div>
+  <div id="hist">
+    <button class="ic" id="undo" aria-label="Annuler"><svg class="i"><path d="M9 7L4 12l5 5M4 12h10a5 5 0 010 10"/></svg></button>
+    <button class="ic" id="redo" aria-label="Rétablir"><svg class="i"><path d="M15 7l5 5-5 5M20 12H10a5 5 0 000 10"/></svg></button>
+    <button class="ic" id="more" aria-label="Options" aria-expanded="false"><svg class="i"><path d="M4 8h9M19 8h1M4 16h1M11 16h9"/><circle cx="16" cy="8" r="2.500"/><circle cx="8" cy="16" r="2.500"/></svg></button>
+  </div>
+</div>
+</div>
+
+<div id="menu" class="glass" hidden>
+  <div id="papers" role="group" aria-label="Papier"><button data-p="l">Lignes</button><button data-p="d">Points</button><button data-p="b">Blanc</button></div>
+  <button class="row" id="o-zoom">Agrandir la page <span class="sw"></span></button>
+  <button class="row" id="o-fin">Écrire au doigt <span class="sw"></span></button>
+  <button class="row" id="o-add">Ajouter une page à ce jour</button>
+  <button class="row" id="o-clr">Effacer toute la page</button>
+  <button class="row" id="o-sav">Enregistrer une copie du journal</button>
+  <label class="row" for="o-res" id="l-res">Remettre une copie</label><input id="o-res" type="file" accept="application/json,.json">
+  <p>Ton journal reste sur cette tablette. La copie te permet de le retrouver s'il lui arrive quelque chose.</p>
+</div>
+
+<style>
+#lib{border:0;padding:20px;width:min(760px,calc(100vw - 24px));max-height:calc(100dvh - 32px);border-radius:32px;background:#FFF8F4;color:var(--ink);overflow:auto;-webkit-overflow-scrolling:touch}
+#lib::backdrop{background:rgba(13,59,102,.5)}
+#lib header{display:flex;align-items:center;gap:4px}
+#lib h2{font:900 28px/1.05 Elsie,Georgia,serif;margin:0;flex:1;text-align:center}
+#days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin:10px 0 14px;text-align:center}
+#days span{font-size:13px;padding:4px 0}
+#days button{height:44px;border-radius:22px}
+#days .has{background:var(--shell)}
+.g #days .has{background:#BDE5E0}
+#days .now{box-shadow:inset 0 0 0 2.5px var(--coral)}
+#days .cur{background:var(--orchid);color:#fff}
+.g #days .cur{background:var(--ocean)}
+#lib .pill{height:44px;padding:0 20px;border-radius:22px;background:var(--orchid);color:#fff}
+#thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:14px;margin-top:16px}
+#thumbs button{font-size:14px}
+#thumbs canvas{width:100%;aspect-ratio:5/7;border-radius:6px 16px 16px 6px;display:block;margin-bottom:6px;box-shadow:0 3px 12px rgba(66,24,77,.2);background:#fff}
+</style>
+<dialog id="lib" aria-label="Calendrier et pages">
+  <header><button class="ic" id="mp" aria-label="Mois précédent"><svg class="i"><path d="M15 5l-7 7 7 7"/></svg></button><h2 id="mt"></h2><button class="ic" id="mn" aria-label="Mois suivant"><svg class="i"><path d="M9 5l7 7-7 7"/></svg></button><button class="ic" id="mx" aria-label="Fermer"><svg class="i"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
+  <div id="days"></div>
+  <button class="pill" id="mtoday">Aller à aujourd'hui</button>
+  <div id="thumbs"></div>
+</dialog>
+<div id="toast" role="status" hidden></div>
+
+<script src="journal.js"></script>
+</body>
+</html>

@@ -1,6 +1,6 @@
 // Réseau d'abord (donc toujours la dernière version), copie locale si le Wi-Fi tombe.
 // Les données de Hope gardées ici restent chiffrées.
-const C='mon-carnet',F=['./','style.css','app.js','hope.js','icones.js','elsie.woff2','outfit.woff2','hope.png','edt.png','aube.png','manifest.webmanifest','icon-180.png'];
+const C='mon-carnet',F=['./','style.css','app.js','hope.js','icones.js','elsie.woff2','outfit.woff2','hope.png','edt.png','aube.png','manifest.webmanifest','icon-180.png','journal/','journal/journal.js'];
 self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(C).then(c=>c.addAll(F)))});
 self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch',e=>{if(e.request.method!=='GET'||new URL(e.request.url).origin!==location.origin)return;

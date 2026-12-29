@@ -3,7 +3,7 @@
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const CLE = "mon-carnet-v1";
-const LIENS = {edt:"../emploi-du-temps/", hope:"../Hope/", aube:"../mon-aube/", procreate:"shortcuts://run-shortcut?name=Procreate"};
+const LIENS = {edt:"../emploi-du-temps/", hope:"../Hope/", aube:"../mon-aube/", journal:"journal/", procreate:"shortcuts://run-shortcut?name=Procreate"};
 const SP = "M12 0c1 7.500 4.500 11 12 12-7.500 1-11 4.500-12 12-1-7.500-4.500-11-12-12 7.500-1 11-4.500 12-12Z";
 const etoile = (c, t = 62, x = "") => `<svg aria-hidden="true" width="${t}" height="${t}" viewBox="0 0 24 24" style="flex:none;${x}"><path d="${SP}" fill="${c}"/></svg>`;
 const C = {rose:"#e6a0a9", rose2:"#f4cfd1", miel:"#e8bb7c", miel2:"#f4ddb0", eau:"#93c3bc", eau2:"#c2dfd9"};
@@ -234,7 +234,7 @@ const F = {
   contact: () => feuille({titre: "Ma personne", texte: "Quelqu'un à qui tu peux parler quand ça ne va pas. Ça reste sur cette tablette.", champs: [{n: "nom", l: "Son prénom", v: S.contact?.nom}, {n: "tel", l: "Son numéro", type: "tel", v: S.contact?.tel}], ok: f => { if (f.tel.replace(/\D/g, "").length < 3) return "Vérifie le numéro"; S.contact = {nom: f.nom, tel: f.tel}; }}),
   matin: () => { const J = jour(), c = choses()[0]; feuille({titre: "Bonjour !", texte: "On se réveille doucement.", haut: `<b>Ma nuit</b><div class="rang">${["Reposante", "Moyenne", "Courte"].map(x => pi(x, J.nuit === x, "matinnuit:" + x, C.miel2)).join("")}</div><b>Pour commencer</b><div class="rang">${pi("Un verre d'eau", J.eau > 0, "matineau", C.eau)}</div>${c ? `<div>Aujourd'hui, juste une chose : <b>${esc(c.titre)}</b>. Mais plus tard, prends ton temps.</div>` : ""}`}); },
   procreate: () => feuille({titre: "Ouvrir Procreate", texte: `À préparer une seule fois, dans l'app Raccourcis de ta tablette :<ol style="margin:10px 0 0;padding-left:26px;line-height:1.6"><li>Touche + pour créer un raccourci</li><li>Choisis « Ouvrir l'app », puis Procreate</li><li>Nomme-le exactement <b>Procreate</b></li></ol>`, haut: `<a class="b n" href="${LIENS.procreate}" data-a="procreateok">C'est prêt, ouvrir</a>`}),
-  reglages: () => feuille({titre: "Réglages", texte: `Tout ce que tu écris ici reste sur cette tablette. Fais une copie de temps en temps : si tu supprimes l'appli, tout part avec elle.`, haut: `<div class="col" style="gap:10px"><button type="button" class="b" data-a="copie">Enregistrer une copie</button><label class="b" style="flex-direction:row" tabindex="0">Remettre une copie<input id="remettre" type="file" accept="application/json,.json" style="position:absolute;opacity:0;width:1px;height:1px"></label>${Hope.ok() ? `<button type="button" class="b" data-a="hopemaj">Actualiser Hope</button><button type="button" class="b" data-a="hopeno">Débrancher Hope</button>` : `<button type="button" class="b" data-a="page:hope">Brancher Hope</button>`}</div>`})
+  reglages: () => feuille({titre: "Réglages", texte: `Tout ce que tu écris ici reste sur cette tablette. Fais une copie de temps en temps : si tu supprimes l'appli, tout part avec elle. Ton journal a sa propre copie, dans ses options.`, haut: `<div class="col" style="gap:10px"><button type="button" class="b" data-a="copie">Enregistrer une copie</button><label class="b" style="flex-direction:row" tabindex="0">Remettre une copie<input id="remettre" type="file" accept="application/json,.json" style="position:absolute;opacity:0;width:1px;height:1px"></label>${Hope.ok() ? `<button type="button" class="b" data-a="hopemaj">Actualiser Hope</button><button type="button" class="b" data-a="hopeno">Débrancher Hope</button>` : `<button type="button" class="b" data-a="page:hope">Brancher Hope</button>`}</div>`})
 };
 
 /* ---------- mes autres sites, ouverts dans le carnet ---------- */
@@ -268,6 +268,15 @@ addEventListener("message", e => {
   else if (m === "retour") fermerAube();
   else if (m === "matin") { V.j = 0; fermerAube(); chargerHope(); edtFrais(); F.matin(); }
 });
+/* ---------- Journal intime : en plein écran, ses pages restent sur la tablette ---------- */
+function journal(){
+  const c = $("#journal"); let f = $("#site-journal");
+  if (!f) { f = document.createElement("iframe"); f.id = "site-journal"; f.title = "Mon journal"; f.allow = "web-share"; f.src = LIENS.journal; c.append(f); }
+  else f.contentWindow.postMessage({journal: "ouvert"}, location.origin);
+  fermer(); fermerCadre(); $("#toast").classList.remove("on"); c.hidden = false; $("#scene").inert = true;
+}
+addEventListener("message", e => { if (e.origin !== location.origin || e.source !== $("#site-journal")?.contentWindow || e.data?.journal !== "retour") return;
+  $("#journal").hidden = true; $("#scene").inert = false; rendre(); });
 const reveilArme = () => { try { const a = JSON.parse(localStorage.getItem("mon-aube-1"))?.arme; return !!a && Date.now() - a.cible < 72e5; } catch { return false; } };
 
 /* ---------- gestes ---------- */
@@ -276,7 +285,7 @@ const G = {
   page: x => { fermer(); fermerCadre(); aller(x); }, cadre: x => { cadre(x); return false; }, retour: () => { fermerCadre(); }, fermer, autre: () => { V.autre++; }, partir: () => { const l = choses(); if (l.length) partir(l[V.autre % l.length]); },
   eau: x => { const J = jour(); J.eau = J.eau === +x ? x - 1 : +x; }, repas: x => bascule(jour().repas, x), soin: x => bascule(jour().soin, x), zone: x => bascule(jour().zones, x),
   humeur: x => { const J = jour(); J.humeur = J.humeur === x ? "" : x; note(); if (J.humeur === "Mal" || J.humeur === "Bof") toast("On y va doucement. Besoin de calme est juste là"); }, nuit: x => { const J = jour(); J.nuit = J.nuit === x ? "" : x; note(); },
-  aube: () => { aube(); return false; }, aubefin: () => { fermerAube(); return false; },
+  journal: () => { journal(); return false; }, aube: () => { aube(); return false; }, aubefin: () => { fermerAube(); return false; },
   matinnuit: x => { jour().nuit = x; note(); garder(); F.matin(); return false; }, matineau: () => { const J = jour(); J.eau = J.eau ? 0 : 1; garder(); rendre(); F.matin(); return false; },
   tache: () => { S.tacheNo++; }, tacheok: () => { S.tacheNo++; S.etoiles++; toast("Une étoile de plus !"); },
   oubliok: x => { S.oublis = S.oublis.filter(o => o.id !== x); toast("C'est fait !"); },
@@ -324,11 +333,11 @@ document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("#voile
 document.addEventListener("focusout", () => setTimeout(() => { if (!/INPUT|TEXTAREA/.test(document.activeElement?.tagName)) scrollTo(0, 0); }, 60));
 
 /* ---------- affichage ---------- */
-const NAV = [["accueil", "Accueil", C.miel], ["assistant", "Assistant", C.rose2], ["edt", "Emploi du temps", C.rose2], ["hope", "Hope", C.miel2], ["quotidien", "Quotidien", C.miel2], ["sous", "Mes sous", C.rose2], ["idees", "Idées", C.eau2], ["aube", "Mon aube"], ["procreate", "Procreate"]];
+const NAV = [["accueil", "Accueil", C.miel], ["assistant", "Assistant", C.rose2], ["edt", "Emploi du temps", C.rose2], ["hope", "Hope", C.miel2], ["quotidien", "Quotidien", C.miel2], ["sous", "Mes sous", C.rose2], ["idees", "Idées", C.eau2], ["journal", "Journal"], ["aube", "Mon aube"], ["procreate", "Procreate"]];
 function nav(){
   const p = V.page === "session" ? "accueil" : V.page; let pret = false; try { pret = localStorage.getItem("mon-carnet-procreate") === "1"; } catch {}
   $("#nav").innerHTML = NAV.map(([n, t, c]) => { const q = `${icone(n)}<span>${t}</span>`;
-    if (n === "aube") return `<button class="o" data-a="aube">${q}</button>`;
+    if (n === "aube" || n === "journal") return `<button class="o" data-a="${n}">${q}</button>`;
     if (n === "procreate") return pret ? `<a class="o" href="${LIENS.procreate}">${q}</a>` : `<button class="o" data-a="procreate">${q}</button>`;
     return `<button class="o ${p === n ? "on" : ""}" ${p === n ? `aria-current="page" style="--c:${c}"` : ""} data-a="page:${n}">${q}</button>`; }).join("") + `<button class="sosb" data-a="page:sos" ${p === "sos" ? `aria-current="page"` : ""}>${etoile(C.miel2, 24)}Besoin<br>de calme</button>`;
 }
