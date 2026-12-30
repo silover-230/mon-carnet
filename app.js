@@ -344,10 +344,39 @@ function rappelDoux(){   // 10 minutes toutes les demi-heures, un seul à la foi
   const repas = [["Matin", 540, 660, "Tu as pris ton petit-déj ?"], ["Midi", 735, 840, "Tu as mangé ce midi ?"], ["Goûter", 960, 1050, "Un petit goûter ?"], ["Soir", 1170, 1290, "Tu as dîné ?"]].find(([k, a, b]) => m >= a && m < b && !J.repas[k]);
   const l = [(J.ml || 0) < 1500 && "Une gorgée d'eau ?", repas && repas[3], "Lève la tête, étire-toi un peu"].filter(Boolean); return l[Math.floor(m / 30) % l.length];
 }
+/* le décor : le même carnet, avec une fenêtre en arche, une guirlande d'étoiles et une petite étagère */
+function decorPose(){
+  const et = (x, y, k, c, d = 0) => `<g transform="translate(${x - 12 * k} ${y - 12 * k}) scale(${k})"><path class="p-e" style="animation-delay:-${d}s" d="${SP}" fill="${c}"/></g>`;
+  const fil = [[78, 190, 1.15, C.miel], [112, 96, .75, C.rose], [150, 146, .95, C.eau], [480, 128, .8, C.miel], [512, 214, 1.15, C.rose], [540, 84, .75, C.eau]];
+  return `<svg class="fond" aria-hidden="true" viewBox="0 0 1194 834"><defs><clipPath id="p-arche"><path d="M125 724V310a190 190 0 0 1 380 0V724q0 26-26 26H151q-26 0-26-26Z"/></clipPath>
+    <linearGradient id="p-ciel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--ci1)"/><stop offset="1" stop-color="var(--ci2)"/></linearGradient>
+    <linearGradient id="p-refl" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset=".34" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#fff" stop-opacity=".12"/></linearGradient></defs>
+    <g class="p-ob"><rect x="16" y="20" width="1162" height="794" rx="36" fill="${C.miel2}" opacity=".45"/><rect x="21" y="25" width="1152" height="784" rx="32" fill="#bd8c69"/></g>
+    <path d="M59 38H584a6 6 0 0 1 6 6V790a6 6 0 0 1-6 6H59a24 24 0 0 1-24-24V62a24 24 0 0 1 24-24Z" fill="var(--pg)"/><path d="M610 38h525a24 24 0 0 1 24 24V772a24 24 0 0 1-24 24H610a6 6 0 0 1-6-6V44a6 6 0 0 1 6-6Z" fill="var(--pg)"/>
+    <g clip-path="url(#p-arche)"><rect x="125" y="110" width="380" height="650" fill="url(#p-ciel)"/>
+      <g class="p-ob"><path d="M100 662c70-52 130-44 196-8s140 22 230-40v160H100Z" fill="${C.eau2}"/><path d="M100 716c90-46 150-20 214-6s120-10 212-50v110H100Z" fill="${C.eau}"/><path d="M100 752c80-34 190-26 270-8s100 0 156-14v50H100Z" fill="#6f9f99"/></g>
+      ${et(206, 236, .7, "var(--ec)", 1)}${et(432, 250, .55, "var(--ec)", 3)}${et(316, 168, .95, "var(--ec)", 2)}<rect x="125" y="110" width="380" height="650" fill="url(#p-refl)"/></g>
+    <path d="M125 724V310a190 190 0 0 1 380 0V724q0 26-26 26H151q-26 0-26-26Z" fill="none" stroke="#fff" stroke-opacity="var(--li)" stroke-width="5"/>
+    <g class="p-ob p-g">${fil.map(([x, y, k, c], i) => `<path d="M${x} 38V${y - 12 * k}" stroke="#bd8c69" stroke-width="2.500"/>${et(x, y, k * 1.25, c, i * .9)}`).join("")}</g>
+    <g class="p-ob">${[92, 202, 312, 422, 532, 642, 740].map(y => `<rect x="568" y="${y}" width="58" height="14" rx="7" fill="${C.miel}"/><rect x="573" y="${y + 3}" width="42" height="3" rx="1.500" fill="#fff" fill-opacity=".75"/>`).join("")}
+      <rect x="650" y="744" width="464" height="12" rx="6" fill="#bd8c69"/><rect x="656" y="746" width="452" height="3" rx="1.500" fill="#fff" fill-opacity=".45"/>
+      <rect x="676" y="718" width="132" height="26" rx="7" fill="#4d7476"/><rect x="690" y="718" width="10" height="26" fill="${C.miel2}"/><rect x="688" y="694" width="112" height="24" rx="7" fill="${C.rose}"/><rect x="770" y="694" width="8" height="24" fill="#fdf9f1"/><rect x="682" y="672" width="104" height="22" rx="7" fill="${C.miel}"/><rect x="696" y="681" width="52" height="4" rx="2" fill="#875a3c"/>
+      <path d="M842 692h52l-6 46q-1 6-7 6h-26q-6 0-7-6Z" fill="${C.eau}"/><path d="M842 692h52l-1.500 11h-49Z" fill="#6f9f99"/><path d="M855 692 845 628" stroke="#bd8c69" stroke-width="7" stroke-linecap="round"/><path d="M840 632q-7-18 1-32 11 12 9 30Z" fill="#ad5067"/><path d="M869 692V640" stroke="${C.miel}" stroke-width="8"/><path d="M865 640h8l-4-14Z" fill="#4d7476"/><path d="M881 692 893 646" stroke="${C.rose}" stroke-width="8"/><path d="m889 645 8 2-1-15Z" fill="#875a3c"/>
+      <path d="M944 676h30c6 6 8 11 8 18v36q0 14-14 14h-18q-14 0-14-14v-36c0-7 2-12 8-18Z" fill="#fdf9f1" stroke="#4d7476" stroke-width="4"/><path d="M938 706q11-7 21 0t21 0v23q0 13-13 13h-16q-13 0-13-13Z" fill="${C.eau}"/><rect x="947" y="661" width="24" height="13" rx="5" fill="${C.miel}" stroke="#4d7476" stroke-width="3.500"/>
+      <path d="M1022 700h58v20q0 24-24 24h-10q-24 0-24-24Z" fill="${C.rose2}"/><path d="M1080 706h6q12 0 12 11t-12 11h-8" fill="none" stroke="${C.rose2}" stroke-width="7"/>${et(1051, 720, .7, "#ad5067", 2)}<g fill="none" stroke="#bd8c69" stroke-width="3.500" stroke-linecap="round" class="p-va"><path d="M1040 690q-6-9 0-17t0-16"/><path d="M1060 690q-6-9 0-17t0-16"/></g></g>
+    ${et(1112, 84, 1.3, "var(--ec2)", 1)}${et(1076, 122, .6, "var(--ec2)", 2.500)}</svg>`;
+}
 function poser(){
   const m = min(), e = $("#pose"), l = maJournee(), ici = l.find(x => x.d <= m), apres = l.find(x => x.d > m), soir = m >= 1200 || m < 420, d = new Date(), doux = rappelDoux(), fragile = !verrou, cle = [fragile, m, doux, ici?.nom, apres?.nom, today()].join("|");
   if (!e.hidden && cle === posee) return; posee = cle; e.className = soir ? (m >= 1320 || m < 420 ? "soir nuit" : "soir") : "";
-  e.innerHTML = `<div class="p-h">${heure()}</div><div class="p-j">${maj1(d.toLocaleDateString("fr-FR", {weekday: "long", day: "numeric", month: "long"}))}</div>${ici || apres ? `<div class="p-l">${ici ? `<div><span>Maintenant</span><b>${esc(ici.nom)}</b></div>` : ""}${apres ? `<div><span>${ici ? "Ensuite, à" : "À"} ${hh(apres.d)}</span><b>${esc(apres.nom)}</b></div>` : ""}</div>` : `<div class="p-l"><div><b>${soir ? "La journée est finie" : "Rien de prévu, profite"}</b></div></div>`}<div class="p-d">${doux ? etoile("currentColor", 26) + `<span>${doux}</span>` : ""}</div>${fragile ? `<div style="font-size:2.4vmin">L'écran risque de s'éteindre : touche-le une fois, ou règle Verrouillage automatique sur Jamais</div>` : ""}${soir ? `<button class="b" data-a="posenuit">Bonne nuit</button>` : ""}`;
+  if (!$("#p-dyn")) e.innerHTML = `<div class="p-s" id="p-s">${decorPose()}<div id="p-dyn"></div></div>`;
+  const [h1, h2] = heure().split(":"), carte = (t, x, c) => `<div class="boite p-c" style="--c:${c}"><span>${t}</span><b class="l2">${esc(x.nom)}</b></div>`;
+  $("#p-dyn").innerHTML = `<div class="p-h" role="text" aria-label="${heure()}"><span>${h1}</span><span>${h2}</span></div>
+    <div class="p-d"><h1>${maj1(d.toLocaleDateString("fr-FR", {weekday: "long"}))}</h1><div class="p-j">${d.toLocaleDateString("fr-FR", {day: "numeric", month: "long"})}</div>
+      <div class="p-l">${ici ? carte("Maintenant", ici, "var(--k1)") : ""}${apres ? carte(`${ici ? "Ensuite, à" : "À"} ${hh(apres.d)}`, apres, "var(--k2)") : ""}${ici || apres ? "" : `<div class="p-v">${soir ? "La journée est finie,<br>repose-toi bien" : "Rien de prévu,<br>profite !"}</div>`}</div>
+      ${soir ? `<button class="b" data-a="posenuit">Bonne nuit</button>` : doux ? `<div class="p-m">${etoile(C.rose, 24)}<span>${doux}</span></div>` : ""}</div>
+    ${fragile ? `<div class="p-a">L'écran risque de s'éteindre : touche-le une fois, ou règle Verrouillage automatique sur Jamais</div>` : ""}`;
+  taille();
   joli(e); if (e.hidden) { e.hidden = false; $("#scene").inert = true; $('meta[name="theme-color"]').content = soir ? "#172728" : "#b4cfca"; document.body.style.background = document.documentElement.style.background = soir ? "#172728" : ""; }
 }
 function lever(){ if ($("#pose").hidden) return; $("#pose").hidden = true; $("#scene").inert = false; teinte(false); touche = Date.now(); rendre(); }
@@ -480,7 +509,7 @@ async function veille(){
   demande = false; if (verrou && !veut()) veille();
 }
 document.addEventListener("click", () => veille(), true);
-function taille(){ const cs = getComputedStyle(document.body), sup = parseFloat(cs.paddingTop) || 0, w = innerWidth, h = innerHeight - sup, k = Math.min(w / 1194, h / 834); $("#scene").style.transform = `translate(${(w - 1194 * k) / 2}px,${sup + (h - 834 * k) / 2}px) scale(${k})`; }
+function taille(){ const cs = getComputedStyle(document.body), sup = parseFloat(cs.paddingTop) || 0, w = innerWidth, h = innerHeight - sup, k = Math.min(w / 1194, h / 834); const tr = `translate(${(w - 1194 * k) / 2}px,${sup + (h - 834 * k) / 2}px) scale(${k})`; $("#scene").style.transform = tr; if ($("#p-s")) $("#p-s").style.transform = tr; }
 let derniereMaj = 0;
 async function chargerHope(dire){ const c = Hope.codeGarde(); if (!c) return; const r = await Hope.ouvrir(c, false); derniereMaj = Date.now(); memo.t = 0; if (r === "ok") { if (!saisie()) rendre(); } if (dire) toast(r === "ok" ? "Hope est à jour !" : "Hope ne répond pas, vérifie le Wi-Fi"); }
 const saisie = () => /INPUT|TEXTAREA/.test(document.activeElement?.tagName) || !$("#voile").hidden;
