@@ -302,6 +302,7 @@ function cadre(n, connexion){
   }, 150);
 }
 function fermerCadre(){ if (!ouvert) return; ouvert = null; clearInterval(attOnglet); $("#cadre").hidden = true; memo.t = 0; if (Hope.ok()) Hope.cocherRelire(); routinesFraiches(); }
+let edtT = 0;   // dernière relecture de l'emploi du temps en ligne (le carnet reste allumé longtemps : on relit souvent)
 function edtFrais(relance){   // si le compte est connecté : l'emploi du temps se met à jour sans se montrer
   if (ouvert || !Hope.edtCompte()) return; const f = $("#site-hope");
   if (!f) siteHope(); else if (relance) f.contentWindow.location.reload(); else f.contentWindow.EmploiDuTemps?.ouvrir();
@@ -489,7 +490,7 @@ $("#etoiles").innerHTML = st(1160, 300, .92, C.miel2) + st(1040, 6, .83, C.miel2
 $("#anneaux").innerHTML = [84, 194, 304, 414, 524, 634, 744].map(y => `<rect x="482" y="${y}" width="50" height="13" rx="6.500" fill="${C.miel}"/><rect x="486" y="${y + 3}" width="36" height="3" rx="1.500" fill="#fff" fill-opacity=".75"/>`).join("");
 addEventListener("resize", taille); taille(); rendre(); anime(); chargerHope(); edtFrais(); if (S.routine) { if (S.routine.i < S.routine.etapes.length && Date.now() - S.routine.debut < 36e5) aller("routine"); else { S.routine = null; garder(); } } veille(); routinesFraiches(); if (reveilArme()) aube();
 let minute = heure();
-setInterval(() => { if (Date.now() - veilleT > 15e3) veille(); if (nuit) return; tic(); surveiller(); if (heure() !== minute) { minute = heure(); if (S.jour.date !== today()) V.j = 0; if (!saisie() && ["accueil", "edt"].includes(V.page)) rendre(); if (Date.now() - derniereMaj > 6e5) chargerHope(); if (Date.now() - majR > (Routines.attente() ? 2e4 : 6e5)) routinesFraiches(); } }, 1000);
+setInterval(() => { if (Date.now() - veilleT > 15e3) veille(); if (nuit) return; tic(); surveiller(); if (heure() !== minute) { minute = heure(); if (S.jour.date !== today()) V.j = 0; if (!saisie() && ["accueil", "edt"].includes(V.page)) rendre(); if (Date.now() - derniereMaj > 6e5) chargerHope(); if (Date.now() - edtT > 18e4) { edtT = Date.now(); edtFrais(); } if (Date.now() - majR > (Routines.attente() ? 2e4 : 6e5)) routinesFraiches(); } }, 1000);
 document.addEventListener("visibilitychange", () => { if (document.hidden) return; veille(); if (nuit) return; if (!saisie()) rendre(); if (Date.now() - derniereMaj > 6e4) { chargerHope(); edtFrais(); routinesFraiches(); } });
 navigator.storage?.persist?.().catch(() => {});
 /* ---------- mises à jour : le carnet se recharge seul, jamais pendant que tu écris ---------- */
