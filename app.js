@@ -9,7 +9,7 @@ const etoile = (c, t = 62, x = "") => `<svg aria-hidden="true" width="${t}" heig
 const C = {rose:"#e6a0a9", rose2:"#f4cfd1", miel:"#e8bb7c", miel2:"#f4ddb0", eau:"#93c3bc", eau2:"#c2dfd9"};
 
 /* ---------- ce que le carnet retient (uniquement sur cette tablette) ---------- */
-const VIDE = {v:1, jour:{}, humeurs:{}, budget:0, depenses:[], cote:null, envie:null, oublis:[], idees:[], voir:[], envies:[], contact:null, tacheNo:0, etoiles:0, session:null, routine:null, rquand:{}, pose:true,
+const VIDE = {v:1, jour:{}, humeurs:{}, budget:0, depenses:[], cote:null, envie:null, oublis:[], idees:[], voir:[], envies:[], contact:null, tacheNo:0, etoiles:0, session:null, routine:null, rquand:{}, pose:true, son:true,
   taches:["Lancer une machine", "Aérer ma chambre", "Vider mon sac", "Remplir ma gourde", "Ranger 5 objets", "Vider ma poubelle"]};
 let S = lire();
 function propre(o){
@@ -72,12 +72,12 @@ function maJournee(){
     if ("dto".includes(c.type) || c.fin <= m) continue;
     const dedans = c.type === "v" ? hb.filter(b => enMin(b.heure) >= c.debut && enMin(b.heure) < c.fin) : [];
     if (dedans.length) continue;
-    out.push({d: c.debut, f: c.fin, nom: c.nom || "Créneau"});
+    out.push({d: c.debut, f: c.fin, nom: c.nom || "Créneau", cle: "c" + c.debut + (c.nom || "")});
   }
-  for (const b of hb) out.push({d: enMin(b.heure), f: enMin(b.heure) + b.minutes, nom: b.matiere});
+  for (const b of hb) out.push({d: enMin(b.heure), f: enMin(b.heure) + b.minutes, nom: b.matiere, bloc: b.id, cle: "b" + b.id});
   for (const r of routinesDu()) { const d = Routines.mn(r.rappel.heure), f = finDe(r); if (f <= m || Routines.faite(r.id, new Date()) || jour().rt?.[r.id]?.non) continue;
     for (let i = out.length; i--;) if (/routine/i.test(out[i].nom) && Math.abs(out[i].d - d) <= 45) out.splice(i, 1);
-    out.push({d, f, nom: r.nom}); }
+    out.push({d, f, nom: r.nom, rt: 1, cle: "r" + r.id}); }
   return out.sort((a, b) => a.d - b.d).slice(0, 3);
 }
 
@@ -275,7 +275,7 @@ const F = {
   contact: () => feuille({titre: "Ma personne", texte: "Quelqu'un à qui tu peux parler quand ça ne va pas. Ça reste sur cette tablette.", champs: [{n: "nom", l: "Son prénom", v: S.contact?.nom}, {n: "tel", l: "Son numéro", type: "tel", v: S.contact?.tel}], ok: f => { if (f.tel.replace(/\D/g, "").length < 3) return "Vérifie le numéro"; S.contact = {nom: f.nom, tel: f.tel}; }}),
   matin: () => { const J = jour(), c = choses()[0]; feuille({titre: "Bonjour !", texte: "On se réveille doucement.", haut: `<b>Ma nuit</b><div class="rang">${["Reposante", "Moyenne", "Courte"].map(x => pi(x, J.nuit === x, "matinnuit:" + x, C.miel2)).join("")}</div><b>Pour commencer</b><div class="rang">${pi("Une demi-gourde d'eau", J.ml > 0, "matineau", C.eau)}</div>${c ? `<div>Aujourd'hui, juste une chose : <b>${esc(c.titre)}</b>. Mais plus tard, prends ton temps.</div>` : ""}`}); },
   procreate: () => feuille({titre: "Ouvrir Procreate", texte: `À préparer une seule fois, dans l'app Raccourcis de ta tablette :<ol style="margin:10px 0 0;padding-left:26px;line-height:1.6"><li>Touche + pour créer un raccourci</li><li>Choisis « Ouvrir l'app », puis Procreate</li><li>Nomme-le exactement <b>Procreate</b></li></ol>`, haut: `<a class="b n" href="${LIENS.procreate}" data-a="procreateok">C'est prêt, ouvrir</a>`}),
-  reglages: () => feuille({titre: "Réglages", texte: `Tout ce que tu écris ici reste sur cette tablette. Fais une copie de temps en temps : si tu supprimes l'appli, tout part avec elle. Ton journal a sa propre copie, dans ses options.`, haut: `<div class="col" style="gap:10px"><button type="button" class="b" data-a="posemode">Mode posé : ${S.pose ? "oui" : "non"}</button><button type="button" class="b" data-a="copie">Enregistrer une copie</button><label class="b" style="flex-direction:row" tabindex="0">Remettre une copie<input id="remettre" type="file" accept="application/json,.json" style="position:absolute;opacity:0;width:1px;height:1px"></label>${Hope.ok() ? `<button type="button" class="b" data-a="hopemaj">Actualiser Hope</button><button type="button" class="b" data-a="hopeno">Débrancher Hope</button>` : `<button type="button" class="b" data-a="page:hope">Brancher Hope</button>`}</div>`})
+  reglages: () => feuille({titre: "Réglages", texte: `Tout ce que tu écris ici reste sur cette tablette. Fais une copie de temps en temps : si tu supprimes l'appli, tout part avec elle. Ton journal a sa propre copie, dans ses options.`, haut: `<div class="col" style="gap:10px"><button type="button" class="b" data-a="posemode">Mode posé : ${S.pose ? "oui" : "non"}</button><button type="button" class="b" data-a="sonmode">Petit son « tadam » : ${S.son ? "oui" : "non"}</button><button type="button" class="b" data-a="copie">Enregistrer une copie</button><label class="b" style="flex-direction:row" tabindex="0">Remettre une copie<input id="remettre" type="file" accept="application/json,.json" style="position:absolute;opacity:0;width:1px;height:1px"></label>${Hope.ok() ? `<button type="button" class="b" data-a="hopemaj">Actualiser Hope</button><button type="button" class="b" data-a="hopeno">Débrancher Hope</button>` : `<button type="button" class="b" data-a="page:hope">Brancher Hope</button>`}</div>`})
 };
 
 /* ---------- Hope, ouvert dans le carnet : l'emploi du temps est celui de Hope, dans son onglet ---------- */
@@ -380,10 +380,43 @@ function poser(){
   joli(e); if (e.hidden) { e.hidden = false; $("#scene").inert = true; $('meta[name="theme-color"]').content = soir ? "#172728" : "#b4cfca"; document.body.style.background = document.documentElement.style.background = soir ? "#172728" : ""; }
 }
 function lever(){ if ($("#pose").hidden) return; $("#pose").hidden = true; $("#scene").inert = false; teinte(false); touche = Date.now(); rendre(); }
+/* ---------- tadam ! un nouveau moment de la journée commence ---------- */
+let ctxSon = null, tadamT = 0, vus = null;
+document.addEventListener("click", () => { if (!S.son) return; try { ctxSon ||= new (window.AudioContext || window.webkitAudioContext)(); if (ctxSon.state !== "running") ctxSon.resume().catch(() => {}); } catch {} }, true);   // l'iPad n'autorise le son qu'après un toucher
+function carillon(){
+  const m = min(); if (!S.son || !ctxSon || ctxSon.state !== "running" || m >= 1320 || m < 420) return;
+  const t = ctxSon.currentTime + .05, fort = m >= 1230 ? .07 : .15;
+  [[784, 0], [1046.5, .16], [1318.5, .34], [1568, .34]].forEach(([f, q]) => { const o = ctxSon.createOscillator(), g = ctxSon.createGain(); o.type = "triangle"; o.frequency.value = f;
+    g.gain.setValueAtTime(0, t + q); g.gain.linearRampToValueAtTime(fort, t + q + .015); g.gain.exponentialRampToValueAtTime(.0004, t + q + 1.3); o.connect(g).connect(ctxSon.destination); o.start(t + q); o.stop(t + q + 1.4); });
+}
+function finTadam(){ clearTimeout(tadamT); $("#tadam").hidden = true; $("#tadam").innerHTML = ""; }
+function tadam(l){
+  if (!$("#journal").hidden || !$("#aube").hidden || nuit || document.hidden || V.page === "sos") return;   // jamais pendant le journal, la nuit ou un moment de calme
+  const pose = !$("#pose").hidden, x = l[0], e = $("#tadam"), m = min(), bloc = l.find(y => y.bloc);
+  e.className = (pose ? "grand" : "petit") + (m >= 1200 || m < 420 ? " soir" : "") + (m >= 1320 || m < 420 ? " tard" : "");
+  const rayons = [...Array(12)].map((_, i) => { const a = i * Math.PI / 6, d = i % 2 ? 250 : 320; return `<i style="--x:${Math.round(Math.cos(a) * d)}px;--y:${Math.round(Math.sin(a) * d)}px;animation-delay:${i % 3 * .07}s">${etoile([C.rose, C.miel, C.eau][i % 3], i % 2 ? 30 : 46)}</i>`; }).join("");
+  const jusque = `Jusqu'à ${hh(Math.max(...l.map(y => y.f)) % 1440)}`, noms = l.map(y => esc(y.nom)).join(" et ");
+  const go = bloc && V.page !== "session" ? `<button class="b n" data-tadam="go">Je m'y mets</button>` : "";
+  e.innerHTML = pose ? `<div class="p-s" id="t-s"><div class="t-e">${rayons}</div><section class="t-c" role="alert">${etoile(C.miel, 74)}<div>C'est l'heure !</div><h1>${noms}</h1><div class="t-j">${jusque}</div>${go}<button class="b" data-tadam="ok">D'accord</button></section></div>`
+    : `<section class="t-b" role="alert">${etoile(C.miel, 40)}<div><span>C'est l'heure ! ${jusque}</span><b>${noms}</b></div>${go}<button class="b" data-tadam="ok">D'accord</button></section>`;
+  joli(e); e.hidden = false; taille(); carillon(); e.dataset.bloc = bloc ? bloc.bloc : "";
+  clearTimeout(tadamT); tadamT = setTimeout(finTadam, pose ? 45e3 : 15e3);
+}
+$("#tadam").addEventListener("click", ev => { ev.stopPropagation(); const b = ev.target.closest("[data-tadam]"), bloc = $("#tadam").dataset.bloc; if (!b && $("#tadam").classList.contains("petit")) return; finTadam();
+  if (b?.dataset.tadam === "go") { const c = choses().find(y => y.bloc === bloc); lever(); fermer(); fermerCadre(); if (c) partir(c); } });
+/* on compare avec la minute d'avant : un devoir pas encore coché « glisse » avec l'heure, il ne doit pas sonner à chaque fois */
+function nouveauMoment(){
+  const m = min(); if (vus && vus.m === m) return;
+  const l = maJournee(), avant = vus; vus = {m, j: today(), d: Object.fromEntries(l.map(x => [x.cle, x.d]))};
+  if (!avant || avant.j !== vus.j || m - avant.m > 2) return;
+  const n = l.filter(x => !x.rt && avant.d[x.cle] > avant.m && avant.d[x.cle] <= m && x.d <= m);
+  if (n.length) tadam(n);
+}
 function surveiller(){
   if (nuit) return;
+  nouveauMoment();
   if (V.page === "routine" && !S.routine && routineDue()?.id !== V.invite) { V.invite = null; aller("accueil"); }
-  if (libre() && Date.now() - touche > 15e3) { const r = routineDue(); if (r) { lever(); V.invite = r.id; aller("routine"); return; } }
+  if (libre() && Date.now() - touche > 15e3) { const r = routineDue(); if (r) { lever(); finTadam(); V.invite = r.id; aller("routine"); carillon(); return; } }
   if (!$("#pose").hidden) { if (!libre() || !S.pose) lever(); else poser(); }
   else if (S.pose && libre() && Date.now() - touche > 12e4) poser();
 }
@@ -407,6 +440,7 @@ const G = {
   retape: x => { const s = S.routine, e = s.etapes[s.i]; s.res.push({emoji: e.emoji, nom: e.nom, ms: Date.now() - s.debut, statut: x}); s.i++; s.debut = Date.now();
     if (s.i >= s.etapes.length) { S.etoiles++; const f = s.res.filter(r => r.statut === "faite").length; Routines.finir({id: s.id, date: new Date().toISOString(), nom: s.nom, faites: f, passees: s.res.length - f, total: s.res.reduce((a, r) => a + r.ms, 0), etapes: s.res}).catch(() => {}); } },
   rstop: () => { const J = jour(); (J.rt ||= {})[S.routine.id] = {non: 1}; S.routine = null; aller("accueil"); }, rfin: () => { S.routine = null; aller("accueil"); }, rnuit: () => { S.routine = null; garder(); aller("accueil"); aube(); return false; },
+  sonmode: () => { S.son = !S.son; garder(); F.reglages(); if (S.son) setTimeout(carillon, 150); return false; },
   posemode: () => { S.pose = !S.pose; garder(); veille(); F.reglages(); return false; },
   journal: () => { journal(); return false; }, aube: () => { aube(); return false; }, aubefin: () => { fermerAube(); return false; },
   matinnuit: x => { jour().nuit = x; note(); garder(); F.matin(); return false; }, matineau: () => { const J = jour(); J.ml = J.ml ? 0 : 250; garder(); rendre(); F.matin(); return false; },
@@ -509,7 +543,7 @@ async function veille(){
   demande = false; if (verrou && !veut()) veille();
 }
 document.addEventListener("click", () => veille(), true);
-function taille(){ const cs = getComputedStyle(document.body), sup = parseFloat(cs.paddingTop) || 0, w = innerWidth, h = innerHeight - sup, k = Math.min(w / 1194, h / 834); const tr = `translate(${(w - 1194 * k) / 2}px,${sup + (h - 834 * k) / 2}px) scale(${k})`; $("#scene").style.transform = tr; if ($("#p-s")) $("#p-s").style.transform = tr; }
+function taille(){ const cs = getComputedStyle(document.body), sup = parseFloat(cs.paddingTop) || 0, w = innerWidth, h = innerHeight - sup, k = Math.min(w / 1194, h / 834); const tr = `translate(${(w - 1194 * k) / 2}px,${sup + (h - 834 * k) / 2}px) scale(${k})`; $("#scene").style.transform = tr; for (const n of ["#p-s", "#t-s"]) if ($(n)) $(n).style.transform = tr; }
 let derniereMaj = 0;
 async function chargerHope(dire){ const c = Hope.codeGarde(); if (!c) return; const r = await Hope.ouvrir(c, false); derniereMaj = Date.now(); memo.t = 0; if (r === "ok") { if (!saisie()) rendre(); } if (dire) toast(r === "ok" ? "Hope est à jour !" : "Hope ne répond pas, vérifie le Wi-Fi"); }
 const saisie = () => /INPUT|TEXTAREA/.test(document.activeElement?.tagName) || !$("#voile").hidden;
