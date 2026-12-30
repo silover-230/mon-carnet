@@ -344,9 +344,9 @@ function rappelDoux(){   // 10 minutes toutes les demi-heures, un seul à la foi
   const l = [(J.ml || 0) < 1500 && "Une gorgée d'eau ?", repas && repas[3], "Lève la tête, étire-toi un peu"].filter(Boolean); return l[Math.floor(m / 30) % l.length];
 }
 function poser(){
-  const m = min(), e = $("#pose"), l = maJournee(), ici = l.find(x => x.d <= m), apres = l.find(x => x.d > m), soir = m >= 1200 || m < 420, d = new Date(), doux = rappelDoux(), cle = [m, doux, ici?.nom, apres?.nom, today()].join("|");
+  const m = min(), e = $("#pose"), l = maJournee(), ici = l.find(x => x.d <= m), apres = l.find(x => x.d > m), soir = m >= 1200 || m < 420, d = new Date(), doux = rappelDoux(), fragile = !verrou, cle = [fragile, m, doux, ici?.nom, apres?.nom, today()].join("|");
   if (!e.hidden && cle === posee) return; posee = cle; e.className = soir ? (m >= 1320 || m < 420 ? "soir nuit" : "soir") : "";
-  e.innerHTML = `<div class="p-h">${heure()}</div><div class="p-j">${maj1(d.toLocaleDateString("fr-FR", {weekday: "long", day: "numeric", month: "long"}))}</div>${ici || apres ? `<div class="p-l">${ici ? `<div><span>Maintenant</span><b>${esc(ici.nom)}</b></div>` : ""}${apres ? `<div><span>${ici ? "Ensuite, à" : "À"} ${hh(apres.d)}</span><b>${esc(apres.nom)}</b></div>` : ""}</div>` : `<div class="p-l"><div><b>${soir ? "La journée est finie" : "Rien de prévu, profite"}</b></div></div>`}<div class="p-d">${doux ? etoile("currentColor", 26) + `<span>${doux}</span>` : ""}</div>${soir ? `<button class="b" data-a="posenuit">Bonne nuit</button>` : ""}`;
+  e.innerHTML = `<div class="p-h">${heure()}</div><div class="p-j">${maj1(d.toLocaleDateString("fr-FR", {weekday: "long", day: "numeric", month: "long"}))}</div>${ici || apres ? `<div class="p-l">${ici ? `<div><span>Maintenant</span><b>${esc(ici.nom)}</b></div>` : ""}${apres ? `<div><span>${ici ? "Ensuite, à" : "À"} ${hh(apres.d)}</span><b>${esc(apres.nom)}</b></div>` : ""}</div>` : `<div class="p-l"><div><b>${soir ? "La journée est finie" : "Rien de prévu, profite"}</b></div></div>`}<div class="p-d">${doux ? etoile("currentColor", 26) + `<span>${doux}</span>` : ""}</div>${fragile ? `<div style="font-size:2.4vmin">L'écran risque de s'éteindre : touche-le une fois, ou règle Verrouillage automatique sur Jamais</div>` : ""}${soir ? `<button class="b" data-a="posenuit">Bonne nuit</button>` : ""}`;
   joli(e); if (e.hidden) { e.hidden = false; $("#scene").inert = true; $('meta[name="theme-color"]').content = soir ? "#172728" : "#b4cfca"; document.body.style.background = document.documentElement.style.background = soir ? "#172728" : ""; }
 }
 function lever(){ if ($("#pose").hidden) return; $("#pose").hidden = true; $("#scene").inert = false; teinte(false); touche = Date.now(); rendre(); }
@@ -465,8 +465,20 @@ function anime(){
   }
   requestAnimationFrame(anime);
 }
-let verrou = null;
-async function veille(){ const v = nuit || S.pose || V.page === "session" || V.page === "sos" || V.page === "routine"; try { if (v && !verrou && !document.hidden) { verrou = await navigator.wakeLock?.request("screen"); verrou?.addEventListener("release", () => { verrou = null; }); } else if (!v && verrou) await verrou.release(); } catch { verrou = null; } }
+/* Garder l'écran allumé. L'iPad peut refuser (pas encore touché, économie d'énergie) ou lâcher tout seul :
+   on redemande donc à chaque toucher et toutes les 15 secondes. */
+let verrou = null, demande = false, veilleT = 0;
+const veut = () => nuit || S.pose || ["session", "sos", "routine"].includes(V.page);
+async function veille(){
+  veilleT = Date.now();
+  if (!veut()) { const v = verrou; verrou = null; v?.release().catch(() => {}); return; }
+  if ((verrou && !verrou.released) || demande || document.hidden) return;
+  demande = true;
+  try { const v = await navigator.wakeLock.request("screen"); verrou = v; v.addEventListener("release", () => { if (verrou === v) verrou = null; }); }
+  catch { verrou = null; }
+  demande = false; if (verrou && !veut()) veille();
+}
+document.addEventListener("click", () => veille(), true);
 function taille(){ const cs = getComputedStyle(document.body), sup = parseFloat(cs.paddingTop) || 0, w = innerWidth, h = innerHeight - sup, k = Math.min(w / 1194, h / 834); $("#scene").style.transform = `translate(${(w - 1194 * k) / 2}px,${sup + (h - 834 * k) / 2}px) scale(${k})`; }
 let derniereMaj = 0;
 async function chargerHope(dire){ const c = Hope.codeGarde(); if (!c) return; const r = await Hope.ouvrir(c, false); derniereMaj = Date.now(); memo.t = 0; if (r === "ok") { if (!saisie()) rendre(); } if (dire) toast(r === "ok" ? "Hope est à jour !" : "Hope ne répond pas, vérifie le Wi-Fi"); }
@@ -477,7 +489,7 @@ $("#etoiles").innerHTML = st(1160, 300, .92, C.miel2) + st(1040, 6, .83, C.miel2
 $("#anneaux").innerHTML = [84, 194, 304, 414, 524, 634, 744].map(y => `<rect x="482" y="${y}" width="50" height="13" rx="6.500" fill="${C.miel}"/><rect x="486" y="${y + 3}" width="36" height="3" rx="1.500" fill="#fff" fill-opacity=".75"/>`).join("");
 addEventListener("resize", taille); taille(); rendre(); anime(); chargerHope(); edtFrais(); if (S.routine) { if (S.routine.i < S.routine.etapes.length && Date.now() - S.routine.debut < 36e5) aller("routine"); else { S.routine = null; garder(); } } veille(); routinesFraiches(); if (reveilArme()) aube();
 let minute = heure();
-setInterval(() => { if (nuit) return; tic(); surveiller(); if (heure() !== minute) { minute = heure(); if (S.jour.date !== today()) V.j = 0; if (!saisie() && ["accueil", "edt"].includes(V.page)) rendre(); if (Date.now() - derniereMaj > 6e5) chargerHope(); if (Date.now() - majR > (Routines.attente() ? 2e4 : 6e5)) routinesFraiches(); } }, 1000);
+setInterval(() => { if (Date.now() - veilleT > 15e3) veille(); if (nuit) return; tic(); surveiller(); if (heure() !== minute) { minute = heure(); if (S.jour.date !== today()) V.j = 0; if (!saisie() && ["accueil", "edt"].includes(V.page)) rendre(); if (Date.now() - derniereMaj > 6e5) chargerHope(); if (Date.now() - majR > (Routines.attente() ? 2e4 : 6e5)) routinesFraiches(); } }, 1000);
 document.addEventListener("visibilitychange", () => { if (document.hidden) return; veille(); if (nuit) return; if (!saisie()) rendre(); if (Date.now() - derniereMaj > 6e4) { chargerHope(); edtFrais(); routinesFraiches(); } });
 navigator.storage?.persist?.().catch(() => {});
 /* ---------- mises à jour : le carnet se recharge seul, jamais pendant que tu écris ---------- */
