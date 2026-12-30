@@ -296,7 +296,7 @@ function cadre(n, connexion){
     if (n === "edt" && Hope.edtCompte() && !localStorage.getItem(EDT)) return;   // attendre ton vrai emploi du temps, jamais celui de départ
     clearInterval(attOnglet); d.querySelector(`[data-vue=${n === "edt" ? "edt" : "semaine"}]`)?.click();
     if (n !== "edt") return;
-    if (depart && !Hope.edtCompte()) localStorage.removeItem(EDT_ATT);   // sinon la connexion enverrait l'emploi du temps de départ par-dessus le tien
+    // (on n'efface plus les modifs de la tablette ici : à la connexion, Hope te demande quelle version garder)
     depart = false;
     if (connexion && !Hope.edtCompte()) d.querySelector("[data-e=connexion]")?.click();
   }, 150);
