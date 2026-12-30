@@ -3,7 +3,7 @@
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const CLE = "mon-carnet-v1";
-const LIENS = {edt:"../emploi-du-temps/", hope:"../Hope/", aube:"../mon-aube/", journal:"journal/", procreate:"shortcuts://run-shortcut?name=Procreate"};
+const LIENS = {hope:"../Hope/", aube:"../mon-aube/", journal:"journal/", procreate:"shortcuts://run-shortcut?name=Procreate"};
 const SP = "M12 0c1 7.500 4.500 11 12 12-7.500 1-11 4.500-12 12-1-7.500-4.500-11-12-12 7.500-1 11-4.500 12-12Z";
 const etoile = (c, t = 62, x = "") => `<svg aria-hidden="true" width="${t}" height="${t}" viewBox="0 0 24 24" style="flex:none;${x}"><path d="${SP}" fill="${c}"/></svg>`;
 const C = {rose:"#e6a0a9", rose2:"#f4cfd1", miel:"#e8bb7c", miel2:"#f4ddb0", eau:"#93c3bc", eau2:"#c2dfd9"};
@@ -90,7 +90,7 @@ function routineDue(){ const m = min(), t = jour().rt || {};
   return routinesDu().find(r => m >= Routines.mn(r.rappel.heure) && m <= finDe(r) && !t[r.id]?.non && !(t[r.id]?.plus > Date.now()) && !Routines.faite(r.id, new Date())) || null; }
 let majR = 0;
 async function routinesFraiches(){ if (!Routines.connecte()) return; majR = Date.now();
-  try { await Routines.maj(planR); if (V.page !== "routines" || !V.rt) { if (!saisie()) rendre(); } } catch (e) { if (e.message === "session") edtFrais(); } }
+  try { await Routines.maj(planR); if (V.page !== "routines" || !V.rt) { if (!saisie()) rendre(); } } catch (e) { if (e.message === "session") edtFrais(true); } }
 const QUAND = {cours: "Cours", vac: "Vacances", tout: "Toujours"}, JRS = ["L", "M", "M", "J", "V", "S", "D"];
 const duree = ms => { const t = Math.max(0, Math.round(ms / 1000)); return Math.floor(t / 60) + ":" + String(t % 60).padStart(2, "0"); };
 
@@ -133,7 +133,7 @@ P.edt = () => {
   `<section class="boite col plein" style="justify-content:space-between;border-radius:40px"><div><h2 style="font-size:38px">Mes 7 jours</h2><div style="margin-top:6px">Touche un jour pour le voir en grand</div></div>
     <div class="col" style="gap:10px">${js.map((k, i) => { const d = Hope.deIso(k); return `<button class="jour ${i === V.j ? "on" : ""}" aria-pressed="${i === V.j}" data-a="jour:${i}"><b style="width:66px;text-align:left;font-size:19px">${maj1(nomJ(d).slice(0, 3))} ${d.getDate()}</b><span aria-hidden="true" style="position:relative;flex:1;height:30px">${(Hope.edtJour(k) || []).filter(c => c.type !== "d").map(c => { const g = Math.max(0, c.debut - D0), w = Math.min(DL, c.fin - D0) - g; return w > 0 ? `<i style="left:${g / DL * 100}%;width:calc(${w / DL * 100}% - 2px);background:${TYPES[c.type] || TYPES.o}"></i>` : ""; }).join("")}</span></button>`; }).join("")}</div>
     <div style="display:flex;flex-wrap:wrap;gap:4px 16px">${[["Cours", "c"], ["Devoirs", "v"], ["Repas", "r"], ["Libre", "f"], ["Activité", "a"]].map(x => `<span style="display:flex;align-items:center;gap:7px"><span style="width:18px;height:18px;border-radius:6px;background:${TYPES[x[1]]}"></span>${x[0]}</span>`).join("")}</div>
-    <button class="b n" data-a="cadre:edt">Modifier mon emploi du temps</button></section>`];
+    ${Hope.edtCompte() ? "" : `<button class="b" data-a="connecter">Connecter mon compte</button>`}<button class="b n" data-a="cadre:edt">Modifier dans Hope</button></section>`];
 };
 
 const ligneBloc = b => `<div class="ligne ${Hope.estFait(b.id) ? "fait" : ""}"><button class="coche ${Hope.estFait(b.id) ? "on" : ""}" aria-pressed="${Hope.estFait(b.id)}" aria-label="${esc(b.matiere)} fait" data-a="coche:${esc(b.id)}">${Hope.estFait(b.id) ? "✓" : ""}</button><div style="flex:1;min-width:0"><b class="l1 m" style="display:block;font-size:20px">${esc(b.matiere)}</b><div class="l2">${esc(b.tache)}</div><div class="doux">${esc(b.heure ? hh(enMin(b.heure)) + ", " : "")}${b.minutes} min</div></div>${Hope.estFait(b.id) ? "" : `<button class="b" style="min-height:48px;padding:0 16px;font-size:17px" data-a="go:${esc(b.id)}">Go</button>`}</div>`;
@@ -149,7 +149,7 @@ P.hope = () => {
 
 P.routines = () => {
   const l = Routines.liste(), e = V.rt, auj = routinesDu();
-  if (!Routines.connecte()) return [tete("routines", "Mes routines", "Les mêmes que dans Differents"), `<section class="boite miel col plein arche">${etoile("#fdf9f1", 150)}<h2 style="padding:0 20px">Une seule connexion</h2><div style="font-size:21px;padding:0 20px">Ouvre ton emploi du temps et connecte-toi avec le même compte que Differents. Tes routines arriveront ici toutes seules.</div><button class="b n" data-a="cadre:edt">Me connecter</button></section>`];
+  if (!Routines.connecte()) return [tete("routines", "Mes routines", "Les mêmes que dans Differents"), `<section class="boite miel col plein arche">${etoile("#fdf9f1", 150)}<h2 style="padding:0 20px">Une seule connexion</h2><div style="font-size:21px;padding:0 20px">Connecte l'emploi du temps de Hope avec le même compte que Differents. Tes routines arriveront ici toutes seules.</div><button class="b n" data-a="connecter">Me connecter</button></section>`];
   const vac = Hope.vacances(today());
   return [tete("routines", "Mes routines", vac ? "Mode vacances" : "Mode cours") + `<div class="col defile plein" style="gap:14px;padding:4px 6px 12px 4px">${l.length ? l.map((r, i) => { const f = Routines.faite(r.id, new Date()), a = auj.some(x => x.id === r.id); return `<button class="boite" style="--c:${[C.miel2, C.rose2, C.eau2][i % 3]};border-radius:30px;padding:16px 18px;display:flex;align-items:center;gap:16px;text-align:left;flex:none;${e?.id === r.id ? "outline:3px solid var(--caramel);outline-offset:-3px" : ""}" data-a="rvoir:${esc(r.id)}"><span style="font-size:36px;width:44px;text-align:center">${esc(r.etapes[0]?.emoji || "✨")}</span><span style="flex:1;min-width:0"><b class="l1" style="display:block;font-size:22px">${esc(r.nom)}</b><span>${r.rappel?.heure ? hh(Routines.mn(r.rappel.heure)) : "Sans heure"} · ${QUAND[quandDe(r)]}</span></span><b>${f ? "Faite ✓" : a ? "Aujourd'hui" : ""}</b></button>`; }).join("") : `<div class="grand" style="padding:20px 6px">Pas encore de routine.<br>Crée la première !</div>`}</div><button class="b n" style="flex:none" data-a="rnouv">Nouvelle routine</button>`,
   e ? `<form data-f="routine" class="boite col plein" style="gap:12px;border-radius:40px"><div class="rang"><input class="champ" name="nom" data-rt="nom" aria-label="Nom de la routine" placeholder="Routine du matin vacances" value="${esc(e.nom)}" maxlength="60" autocomplete="off"><input class="champ" style="width:150px;flex:none" type="time" data-rt="heure" aria-label="Heure" value="${esc(e.heure)}"></div>
@@ -278,19 +278,33 @@ const F = {
   reglages: () => feuille({titre: "Réglages", texte: `Tout ce que tu écris ici reste sur cette tablette. Fais une copie de temps en temps : si tu supprimes l'appli, tout part avec elle. Ton journal a sa propre copie, dans ses options.`, haut: `<div class="col" style="gap:10px"><button type="button" class="b" data-a="posemode">Mode posé : ${S.pose ? "oui" : "non"}</button><button type="button" class="b" data-a="copie">Enregistrer une copie</button><label class="b" style="flex-direction:row" tabindex="0">Remettre une copie<input id="remettre" type="file" accept="application/json,.json" style="position:absolute;opacity:0;width:1px;height:1px"></label>${Hope.ok() ? `<button type="button" class="b" data-a="hopemaj">Actualiser Hope</button><button type="button" class="b" data-a="hopeno">Débrancher Hope</button>` : `<button type="button" class="b" data-a="page:hope">Brancher Hope</button>`}</div>`})
 };
 
-/* ---------- mes autres sites, ouverts dans le carnet ---------- */
-const TITRES = {edt: "Emploi du temps", hope: "Hope"};
-let ouvert = null;
-function cadre(n){
-  ouvert = n; const c = $("#cadre"); $("#cadre-titre").textContent = TITRES[n]; c.hidden = false;
-  for (const k in TITRES) { let f = $("#site-" + k);
-    if (k === n && !f) { f = document.createElement("iframe"); f.id = "site-" + k; f.title = TITRES[k]; f.src = LIENS[k]; c.append(f); }
-    if (f) f.hidden = k !== n; }
+/* ---------- Hope, ouvert dans le carnet : l'emploi du temps est celui de Hope, dans son onglet ---------- */
+const TITRES = {edt: "Emploi du temps", hope: "Hope"}, EDT = "emploi-du-temps-v1", EDT_ATT = "hope-edt-attente";
+let ouvert = null, attOnglet = 0, depart = false;
+function siteHope(){
+  let f = $("#site-hope"); if (f) return f;
+  try { depart = !Hope.edtCompte() && !localStorage.getItem(EDT_ATT); } catch {}
+  f = document.createElement("iframe"); f.id = "site-hope"; f.title = "Hope"; f.src = LIENS.hope;
+  f.addEventListener("load", () => { if (Hope.edtCompte()) f.contentWindow.EmploiDuTemps?.demarrer(); });   // récupère la dernière version en ligne
+  $("#cadre").append(f); return f;
 }
-function fermerCadre(){ if (!ouvert) return; ouvert = null; $("#cadre").hidden = true; memo.t = 0; if (Hope.ok()) Hope.cocherRelire(); routinesFraiches(); }
-function edtFrais(){   // si l'emploi du temps est connecté : il se met à jour sans se montrer
-  if (ouvert || !Hope.edtConnecte()) return; const f = $("#site-edt");
-  if (f) f.contentWindow.location.reload(); else { cadre("edt"); fermerCadre(); }
+function cadre(n, connexion){
+  ouvert = n; $("#cadre-titre").textContent = TITRES[n]; const f = siteHope(); $("#cadre").hidden = false;
+  clearInterval(attOnglet); attOnglet = setInterval(() => {   // dès que Hope est déverrouillé, on va au bon onglet
+    const w = f.contentWindow, d = w?.document, a = d?.querySelector("#app");
+    if (!a || a.hidden || !w.EmploiDuTemps) return;
+    if (n === "edt" && Hope.edtCompte() && !localStorage.getItem(EDT)) return;   // attendre ton vrai emploi du temps, jamais celui de départ
+    clearInterval(attOnglet); d.querySelector(`[data-vue=${n === "edt" ? "edt" : "semaine"}]`)?.click();
+    if (n !== "edt") return;
+    if (depart && !Hope.edtCompte()) localStorage.removeItem(EDT_ATT);   // sinon la connexion enverrait l'emploi du temps de départ par-dessus le tien
+    depart = false;
+    if (connexion && !Hope.edtCompte()) d.querySelector("[data-e=connexion]")?.click();
+  }, 150);
+}
+function fermerCadre(){ if (!ouvert) return; ouvert = null; clearInterval(attOnglet); $("#cadre").hidden = true; memo.t = 0; if (Hope.ok()) Hope.cocherRelire(); routinesFraiches(); }
+function edtFrais(relance){   // si le compte est connecté : l'emploi du temps se met à jour sans se montrer
+  if (ouvert || !Hope.edtCompte()) return; const f = $("#site-hope");
+  if (!f) siteHope(); else if (relance) f.contentWindow.location.reload(); else f.contentWindow.EmploiDuTemps?.ouvrir();
 }
 addEventListener("storage", e => { if (e.key === Routines.cle && !saisie() && !V.rt && !ouvert) rendre(); if (e.key !== "emploi-du-temps-v1") return; memo.t = 0; if (!ouvert && !saisie()) rendre(); });
 
@@ -352,6 +366,7 @@ const G = {
   page: x => { fermer(); fermerCadre(); aller(x); }, cadre: x => { cadre(x); return false; }, retour: () => { fermerCadre(); }, fermer, autre: () => { V.autre++; }, partir: () => { const l = choses(); if (l.length) partir(l[V.autre % l.length]); },
   gourde: x => { const J = jour(), ml = J.ml || 0, bas = x * 500; J.ml = ml >= bas + 500 ? bas : ml >= bas ? ml + 250 : bas + 250; if (J.ml === 1500) toast("3 gourdes, bravo !"); }, repas: x => bascule(jour().repas, x), soin: x => bascule(jour().soin, x), zone: x => bascule(jour().zones, x),
   humeur: x => { const J = jour(); J.humeur = J.humeur === x ? "" : x; note(); if (J.humeur === "Mal" || J.humeur === "Bof") toast("On y va doucement. Besoin de calme est juste là"); }, nuit: x => { const J = jour(); J.nuit = J.nuit === x ? "" : x; note(); },
+  connecter: () => { cadre("edt", true); return false; },
   rvoir: x => { const r = Routines.liste().find(r => r.id === x); if (r) V.rt = {id: r.id, nom: r.nom, heure: r.rappel?.heure || "", jours: Routines.voulus(r), quand: quandDe(r), etapes: r.etapes.map(e => e.emoji + " " + e.nom).join("\n")}; },
   rnouv: () => { const v = !!Hope.vacances(today()); V.rt = {id: "", nom: "", heure: "", jours: v ? [0, 1, 2, 3, 4, 5, 6] : [0, 1, 2, 3, 4], quand: v ? "vac" : "cours", etapes: ""}; },
   rquand: x => { V.rt.quand = x; }, rjour: x => { const j = V.rt.jours, n = +x; V.rt.jours = j.includes(n) ? j.filter(k => k !== n) : [...j, n].sort(); }, rferme: () => { V.rt = null; },
@@ -398,7 +413,7 @@ document.addEventListener("click", e => {
 });
 async function ecrireRoutine(f, dit){
   try { await Routines.changer(f); V.rt = null; document.activeElement?.blur(); rendre(); toast(dit); }
-  catch (e) { if (e.message === "session") edtFrais(); toast(e.message === "session" ? "Je me reconnecte, réessaie dans 5 secondes" : "Pas de réseau : réessaie avec le Wi-Fi"); }
+  catch (e) { if (e.message === "session") edtFrais(true); toast(e.message === "session" ? "Je me reconnecte, réessaie dans 5 secondes" : "Pas de réseau : réessaie avec le Wi-Fi"); }
 }
 document.addEventListener("submit", async e => {
   e.preventDefault(); const f = e.target, d = Object.fromEntries([...new FormData(f)].map(([k, v]) => [k, String(v).trim()]));
