@@ -82,14 +82,15 @@ function maJournee(){
 }
 
 /* ---------- routines (partagées avec Differents) ---------- */
-const quandDe = r => S.rquand[r.id] || Routines.devine(r.nom);
+const quandDe = r => r.rappel?.quand || S.rquand[r.id] || Routines.devine(r.nom);
+const planR = l => l.map(r => Routines.planifier(r, quandDe(r), Hope.vacances, Hope.iso));
 const finDe = r => Math.max(r.rappel.fin ? Routines.mn(r.rappel.fin) : 0, Routines.mn(r.rappel.heure) + 30);
 const routinesDu = () => Routines.liste().filter(r => Routines.prevue(r, quandDe(r), new Date(), Hope.vacances, Hope.iso)).sort((a, b) => Routines.mn(a.rappel.heure) - Routines.mn(b.rappel.heure));
 function routineDue(){ const m = min(), t = jour().rt || {};
   return routinesDu().find(r => m >= Routines.mn(r.rappel.heure) && m <= finDe(r) && !t[r.id]?.non && !(t[r.id]?.plus > Date.now()) && !Routines.faite(r.id, new Date())) || null; }
 let majR = 0;
 async function routinesFraiches(){ if (!Routines.connecte()) return; majR = Date.now();
-  try { await Routines.maj(); if (V.page !== "routines" || !V.rt) { if (!saisie()) rendre(); } } catch (e) { if (e.message === "session") edtFrais(); } }
+  try { await Routines.maj(planR); if (V.page !== "routines" || !V.rt) { if (!saisie()) rendre(); } } catch (e) { if (e.message === "session") edtFrais(); } }
 const QUAND = {cours: "Cours", vac: "Vacances", tout: "Toujours"}, JRS = ["L", "M", "M", "J", "V", "S", "D"];
 const duree = ms => { const t = Math.max(0, Math.round(ms / 1000)); return Math.floor(t / 60) + ":" + String(t % 60).padStart(2, "0"); };
 
@@ -351,7 +352,7 @@ const G = {
   page: x => { fermer(); fermerCadre(); aller(x); }, cadre: x => { cadre(x); return false; }, retour: () => { fermerCadre(); }, fermer, autre: () => { V.autre++; }, partir: () => { const l = choses(); if (l.length) partir(l[V.autre % l.length]); },
   gourde: x => { const J = jour(), ml = J.ml || 0, bas = x * 500; J.ml = ml >= bas + 500 ? bas : ml >= bas ? ml + 250 : bas + 250; if (J.ml === 1500) toast("3 gourdes, bravo !"); }, repas: x => bascule(jour().repas, x), soin: x => bascule(jour().soin, x), zone: x => bascule(jour().zones, x),
   humeur: x => { const J = jour(); J.humeur = J.humeur === x ? "" : x; note(); if (J.humeur === "Mal" || J.humeur === "Bof") toast("On y va doucement. Besoin de calme est juste là"); }, nuit: x => { const J = jour(); J.nuit = J.nuit === x ? "" : x; note(); },
-  rvoir: x => { const r = Routines.liste().find(r => r.id === x); if (r) V.rt = {id: r.id, nom: r.nom, heure: r.rappel?.heure || "", jours: r.rappel?.jours || [0, 1, 2, 3, 4, 5, 6], quand: quandDe(r), etapes: r.etapes.map(e => e.emoji + " " + e.nom).join("\n")}; },
+  rvoir: x => { const r = Routines.liste().find(r => r.id === x); if (r) V.rt = {id: r.id, nom: r.nom, heure: r.rappel?.heure || "", jours: Routines.voulus(r), quand: quandDe(r), etapes: r.etapes.map(e => e.emoji + " " + e.nom).join("\n")}; },
   rnouv: () => { const v = !!Hope.vacances(today()); V.rt = {id: "", nom: "", heure: "", jours: v ? [0, 1, 2, 3, 4, 5, 6] : [0, 1, 2, 3, 4], quand: v ? "vac" : "cours", etapes: ""}; },
   rquand: x => { V.rt.quand = x; }, rjour: x => { const j = V.rt.jours, n = +x; V.rt.jours = j.includes(n) ? j.filter(k => k !== n) : [...j, n].sort(); }, rferme: () => { V.rt = null; },
   rsuppr: () => { if (!V.rt.sur) { V.rt.sur = true; return; } const x = V.rt.id; ecrireRoutine(l => l.filter(r => r.id !== x), "Routine supprimée"); return false; },
@@ -403,8 +404,8 @@ document.addEventListener("submit", async e => {
   e.preventDefault(); const f = e.target, d = Object.fromEntries([...new FormData(f)].map(([k, v]) => [k, String(v).trim()]));
   if (f.id === "feuille") { if (!feuilleOk) return fermer(); if (d.t === "" || d.n === "") return $("#f-err").textContent = "Écris quelque chose d'abord"; const r = feuilleOk(d); if (typeof r === "string") return $("#f-err").textContent = r; if (r === true) return; fermer(); garder(); return rendre(); }
   if (f.dataset.f === "routine") { const e = V.rt, et = e.etapes.split("\n").filter(l => l.trim()).slice(0, 30).map(Routines.lireEtape), dit = !e.nom.trim() ? "Donne-lui un nom" : !/^\d\d:\d\d$/.test(e.heure) ? "Choisis une heure" : !et.length ? "Ajoute au moins une étape" : !e.jours.length ? "Choisis au moins un jour" : ""; if (dit) return toast(dit);
-    const x = e.id || Date.now().toString(36), h = Routines.mn(e.heure), fin = Math.min(h + 120, 1439), q = e.quand; S.rquand[x] = q; garder();
-    return ecrireRoutine(l => { const v = l.find(r => r.id === x), vf = v?.rappel?.fin && Routines.mn(v.rappel.fin) > h ? v.rappel.fin : Hope.hhmm(fin), n = {...v, id: x, nom: e.nom.trim(), etapes: et, conclue: true, rappel: {heure: e.heure, fin: vf, jours: e.jours}}; return v ? l.map(r => r.id === x ? n : r) : [...l, n]; }, "Routine enregistrée !"); }
+    const x = e.id || Date.now().toString(36), h = Routines.mn(e.heure), fin = Math.min(h + 120, 1439), q = e.quand; 
+    return ecrireRoutine(l => { const v = l.find(r => r.id === x), vf = v?.rappel?.fin && Routines.mn(v.rappel.fin) > h ? v.rappel.fin : Hope.hhmm(fin), n = {...v, id: x, nom: e.nom.trim(), etapes: et, conclue: true, rappel: {heure: e.heure, fin: vf, jours: e.jours, voulus: e.jours, quand: q}}; return planR(v ? l.map(r => r.id === x ? n : r) : [...l, n]); }, "Routine enregistrée !"); }
   if (f.dataset.f === "hope") { const b = f.querySelector("button"); b.disabled = true; b.textContent = "J'ouvre…"; const r = await Hope.ouvrir(new FormData(f).get("code"), true); memo.t = 0;
     if (r === "ok") { toast("Hope est branché !"); return rendre(); }
     b.disabled = false; b.textContent = "Brancher"; $("#err-hope").textContent = r === "code" ? "Ce n'est pas le bon code, réessaie." : "Hope ne répond pas. Vérifie le Wi-Fi et réessaie."; return; }
