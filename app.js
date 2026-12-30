@@ -9,7 +9,7 @@ const etoile = (c, t = 62, x = "") => `<svg aria-hidden="true" width="${t}" heig
 const C = {rose:"#e6a0a9", rose2:"#f4cfd1", miel:"#e8bb7c", miel2:"#f4ddb0", eau:"#93c3bc", eau2:"#c2dfd9"};
 
 /* ---------- ce que le carnet retient (uniquement sur cette tablette) ---------- */
-const VIDE = {v:1, jour:{}, humeurs:{}, budget:0, depenses:[], cote:null, envie:null, oublis:[], idees:[], voir:[], envies:[], contact:null, tacheNo:0, etoiles:0, session:null,
+const VIDE = {v:1, jour:{}, humeurs:{}, budget:0, depenses:[], cote:null, envie:null, oublis:[], idees:[], voir:[], envies:[], contact:null, tacheNo:0, etoiles:0, session:null, routine:null, rquand:{}, pose:true,
   taches:["Lancer une machine", "Aérer ma chambre", "Vider mon sac", "Remplir ma gourde", "Ranger 5 objets", "Vider ma poubelle"]};
 let S = lire();
 function propre(o){
@@ -75,8 +75,23 @@ function maJournee(){
     out.push({d: c.debut, f: c.fin, nom: c.nom || "Créneau"});
   }
   for (const b of hb) out.push({d: enMin(b.heure), f: enMin(b.heure) + b.minutes, nom: b.matiere});
+  for (const r of routinesDu()) { const d = Routines.mn(r.rappel.heure), f = finDe(r); if (f <= m || Routines.faite(r.id, new Date()) || jour().rt?.[r.id]?.non) continue;
+    for (let i = out.length; i--;) if (/routine/i.test(out[i].nom) && Math.abs(out[i].d - d) <= 45) out.splice(i, 1);
+    out.push({d, f, nom: r.nom}); }
   return out.sort((a, b) => a.d - b.d).slice(0, 3);
 }
+
+/* ---------- routines (partagées avec Differents) ---------- */
+const quandDe = r => S.rquand[r.id] || Routines.devine(r.nom);
+const finDe = r => Math.max(r.rappel.fin ? Routines.mn(r.rappel.fin) : 0, Routines.mn(r.rappel.heure) + 30);
+const routinesDu = () => Routines.liste().filter(r => Routines.prevue(r, quandDe(r), new Date(), Hope.vacances, Hope.iso)).sort((a, b) => Routines.mn(a.rappel.heure) - Routines.mn(b.rappel.heure));
+function routineDue(){ const m = min(), t = jour().rt || {};
+  return routinesDu().find(r => m >= Routines.mn(r.rappel.heure) && m <= finDe(r) && !t[r.id]?.non && !(t[r.id]?.plus > Date.now()) && !Routines.faite(r.id, new Date())) || null; }
+let majR = 0;
+async function routinesFraiches(){ if (!Routines.connecte()) return; majR = Date.now();
+  try { await Routines.maj(); if (V.page !== "routines" || !V.rt) { if (!saisie()) rendre(); } } catch (e) { if (e.message === "session") edtFrais(); } }
+const QUAND = {cours: "Cours", vac: "Vacances", tout: "Toujours"}, JRS = ["L", "M", "M", "J", "V", "S", "D"];
+const duree = ms => { const t = Math.max(0, Math.round(ms / 1000)); return Math.floor(t / 60) + ":" + String(t % 60).padStart(2, "0"); };
 
 /* ---------- pages ---------- */
 const P = {};
@@ -129,6 +144,29 @@ P.hope = () => {
   `<section class="boite rose2 col" style="flex:1;gap:12px"><h2>Mes évals</h2><div class="col defile plein" style="gap:10px;padding:2px 4px 8px 2px">${ev.length ? ev.map(e => { const n = dans(e.date); return `<div class="ligne"><div style="width:58px;flex:none;text-align:center;line-height:1"><div class="t" style="font-size:${n[1] ? 34 : 22}px">${n[0]}</div>${n[1]}</div><div style="flex:1;min-width:0"><b class="l1" style="display:block;font-size:20px">${esc(e.matiere)}</b><div class="l1">${esc(maj1(Hope.dateLongue(e.date)))}</div></div></div>`; }).join("") : `<div class="grand">Aucune éval en vue</div>`}</div></section>
    <section class="boite miel col" style="flex:1;gap:12px"><h2>À rendre</h2><div class="col defile plein" style="gap:10px;padding:2px 4px 8px 2px">${dv.length ? dv.map(d => `<div class="ligne"><div style="flex:1;min-width:0"><b class="l1" style="display:block;font-size:20px">${esc(d.matiere)}</b><div class="l2">${esc((d.texte || "").split("\n")[0] || "À faire")}</div><div class="doux">Pour ${esc(Hope.quand(d.date))}</div></div></div>`).join("") : `<div class="grand">Rien à rendre</div>`}</div></section>
    <button class="b" style="flex:none" data-a="cadre:hope">Ouvrir Hope en entier</button>`];
+};
+
+P.routines = () => {
+  const l = Routines.liste(), e = V.rt, auj = routinesDu();
+  if (!Routines.connecte()) return [tete("routines", "Mes routines", "Les mêmes que dans Differents"), `<section class="boite miel col plein arche">${etoile("#fdf9f1", 150)}<h2 style="padding:0 20px">Une seule connexion</h2><div style="font-size:21px;padding:0 20px">Ouvre ton emploi du temps et connecte-toi avec le même compte que Differents. Tes routines arriveront ici toutes seules.</div><button class="b n" data-a="cadre:edt">Me connecter</button></section>`];
+  const vac = Hope.vacances(today());
+  return [tete("routines", "Mes routines", vac ? "Mode vacances" : "Mode cours") + `<div class="col defile plein" style="gap:14px;padding:4px 6px 12px 4px">${l.length ? l.map((r, i) => { const f = Routines.faite(r.id, new Date()), a = auj.some(x => x.id === r.id); return `<button class="boite" style="--c:${[C.miel2, C.rose2, C.eau2][i % 3]};border-radius:30px;padding:16px 18px;display:flex;align-items:center;gap:16px;text-align:left;flex:none;${e?.id === r.id ? "outline:3px solid var(--caramel);outline-offset:-3px" : ""}" data-a="rvoir:${esc(r.id)}"><span style="font-size:36px;width:44px;text-align:center">${esc(r.etapes[0]?.emoji || "✨")}</span><span style="flex:1;min-width:0"><b class="l1" style="display:block;font-size:22px">${esc(r.nom)}</b><span>${r.rappel?.heure ? hh(Routines.mn(r.rappel.heure)) : "Sans heure"} · ${QUAND[quandDe(r)]}</span></span><b>${f ? "Faite ✓" : a ? "Aujourd'hui" : ""}</b></button>`; }).join("") : `<div class="grand" style="padding:20px 6px">Pas encore de routine.<br>Crée la première !</div>`}</div><button class="b n" style="flex:none" data-a="rnouv">Nouvelle routine</button>`,
+  e ? `<form data-f="routine" class="boite col plein" style="gap:12px;border-radius:40px"><div class="rang"><input class="champ" name="nom" data-rt="nom" aria-label="Nom de la routine" placeholder="Routine du matin vacances" value="${esc(e.nom)}" maxlength="60" autocomplete="off"><input class="champ" style="width:150px;flex:none" type="time" data-rt="heure" aria-label="Heure" value="${esc(e.heure)}"></div>
+    <div class="rang" role="group" aria-label="Quand">${Object.entries(QUAND).map(([k, t]) => pi(t, e.quand === k, "rquand:" + k, C.rose2).replace("<button", '<button type="button"')).join("")}</div>
+    <div class="rang" style="gap:6px" role="group" aria-label="Jours">${JRS.map((t, i) => `<button type="button" class="pi ${e.jours.includes(i) ? "on" : ""}" style="--p:${C.eau};padding:0" aria-pressed="${e.jours.includes(i)}" aria-label="${["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"][i]}" data-a="rjour:${i}">${t}</button>`).join("")}</div>
+    <label for="retapes"><b>Mes étapes, une par ligne</b></label><textarea id="retapes" data-rt="etapes" class="champ defile" style="flex:1;min-height:0;height:auto;border-radius:26px;padding:16px 20px;resize:none;line-height:1.55" placeholder="Boire de l'eau&#10;M'habiller&#10;Me brosser les dents">${esc(e.etapes)}</textarea>
+    <div class="rang"><button class="b n" style="flex:1">Enregistrer</button>${e.id ? `<button type="button" class="b" data-a="rlancer:${esc(e.id)}">Lancer</button>` : ""}</div><div style="display:flex;justify-content:space-between"><button type="button" class="lien" data-a="rferme">Fermer</button>${e.id ? `<button type="button" class="lien" data-a="rsuppr">${e.sur ? "Touche encore pour supprimer partout" : "Supprimer"}</button>` : ""}</div></form>`
+  : `<section class="boite eau col plein arche">${etoile(C.miel2, 170)}<h2 style="font-size:40px;padding:0 20px">Elles se lancent<br>à leur heure</h2><div style="font-size:21px;padding:0 30px">Pendant les vacances, celles des cours se reposent. Et la veille de la rentrée au soir, elles reviennent.</div></section>`];
+};
+P.routine = () => {
+  const s = S.routine;
+  if (!s) { const r = Routines.liste().find(x => x.id === V.invite); if (!r) { V.page = "accueil"; return P.accueil(); }
+    return [`<div class="col plein" style="justify-content:center;gap:22px"><div style="font-size:24px">C'est l'heure !</div><h1 style="white-space:normal;font-size:62px;overflow-wrap:anywhere">${esc(r.nom)}</h1><div style="font-size:22px">${r.etapes.length} petite${r.etapes.length > 1 ? "s" : ""} étape${r.etapes.length > 1 ? "s" : ""}, une à la fois</div></div>`,
+    `<section class="boite miel col plein arche"><div>Pour commencer, juste ça :</div><div style="font-size:110px;line-height:1">${esc(r.etapes[0].emoji)}</div><h2 style="font-size:40px;padding:0 24px">${esc(r.etapes[0].nom)}</h2><div class="col" style="gap:12px;width:100%;padding:0 34px"><button class="b n" style="height:72px;font-size:24px" data-a="rlancer:${esc(r.id)}">C'est parti</button><div class="rang"><button class="b x" style="padding:0 10px;font-size:17px" data-a="rplus:${esc(r.id)}">Dans 30 min</button><button class="b x" style="padding:0 10px;font-size:17px" data-a="rnon:${esc(r.id)}">Pas aujourd'hui</button></div></div></section>`]; }
+  const fini = s.i >= s.etapes.length, e = s.etapes[s.i];
+  return [`<div><h1 class="l2" style="font-size:44px;padding-bottom:4px">${esc(s.nom)}</h1></div><div class="col defile plein" style="gap:10px;padding:4px 6px 8px 4px">${s.etapes.map((x, i) => `<div class="ligne" style="min-height:62px;${i === s.i ? "outline:3px solid var(--caramel);outline-offset:-3px" : i > s.i ? "opacity:.65" : ""}"><span style="font-size:26px;width:34px;text-align:center">${esc(x.emoji)}</span><b style="flex:1;font-size:20px">${esc(x.nom)}</b><span>${s.res[i] ? (s.res[i].statut === "faite" ? "✓ " + duree(s.res[i].ms) : "passée") : ""}</span></div>`).join("")}</div>${fini ? "" : `<button class="lien" style="align-self:flex-start" data-a="rstop">Arrêter la routine</button>`}`,
+  fini ? `<section class="boite eau col plein arche">${etoile(C.miel2, 170)}<h2 style="font-size:50px">Routine terminée !</h2><div style="font-size:21px;padding:0 24px">Une étoile de plus. Tu as pris soin de toi.</div><div class="col" style="gap:12px;width:280px">${s.soir ? `<button class="b n" style="height:64px" data-a="rnuit">Bonne nuit</button>` : ""}<button class="b" data-a="rfin">Retour au carnet</button></div></section>`
+  : `<section class="boite miel col plein arche" style="gap:22px"><div style="font-size:20px">Étape ${s.i + 1} sur ${s.etapes.length}</div><div style="font-size:120px;line-height:1">${esc(e.emoji)}</div><h2 style="font-size:42px;padding:0 24px;overflow-wrap:anywhere">${esc(e.nom)}</h2><div id="rchrono" style="font-size:26px;font-weight:700"></div><div class="col" style="gap:12px;width:300px"><button class="b n" style="height:76px;font-size:25px" data-a="retape:faite">C'est fait !</button><button class="b" data-a="retape:passée">Passer</button></div></section>`];
 };
 
 P.quotidien = () => {
@@ -236,7 +274,7 @@ const F = {
   contact: () => feuille({titre: "Ma personne", texte: "Quelqu'un à qui tu peux parler quand ça ne va pas. Ça reste sur cette tablette.", champs: [{n: "nom", l: "Son prénom", v: S.contact?.nom}, {n: "tel", l: "Son numéro", type: "tel", v: S.contact?.tel}], ok: f => { if (f.tel.replace(/\D/g, "").length < 3) return "Vérifie le numéro"; S.contact = {nom: f.nom, tel: f.tel}; }}),
   matin: () => { const J = jour(), c = choses()[0]; feuille({titre: "Bonjour !", texte: "On se réveille doucement.", haut: `<b>Ma nuit</b><div class="rang">${["Reposante", "Moyenne", "Courte"].map(x => pi(x, J.nuit === x, "matinnuit:" + x, C.miel2)).join("")}</div><b>Pour commencer</b><div class="rang">${pi("Une demi-gourde d'eau", J.ml > 0, "matineau", C.eau)}</div>${c ? `<div>Aujourd'hui, juste une chose : <b>${esc(c.titre)}</b>. Mais plus tard, prends ton temps.</div>` : ""}`}); },
   procreate: () => feuille({titre: "Ouvrir Procreate", texte: `À préparer une seule fois, dans l'app Raccourcis de ta tablette :<ol style="margin:10px 0 0;padding-left:26px;line-height:1.6"><li>Touche + pour créer un raccourci</li><li>Choisis « Ouvrir l'app », puis Procreate</li><li>Nomme-le exactement <b>Procreate</b></li></ol>`, haut: `<a class="b n" href="${LIENS.procreate}" data-a="procreateok">C'est prêt, ouvrir</a>`}),
-  reglages: () => feuille({titre: "Réglages", texte: `Tout ce que tu écris ici reste sur cette tablette. Fais une copie de temps en temps : si tu supprimes l'appli, tout part avec elle. Ton journal a sa propre copie, dans ses options.`, haut: `<div class="col" style="gap:10px"><button type="button" class="b" data-a="copie">Enregistrer une copie</button><label class="b" style="flex-direction:row" tabindex="0">Remettre une copie<input id="remettre" type="file" accept="application/json,.json" style="position:absolute;opacity:0;width:1px;height:1px"></label>${Hope.ok() ? `<button type="button" class="b" data-a="hopemaj">Actualiser Hope</button><button type="button" class="b" data-a="hopeno">Débrancher Hope</button>` : `<button type="button" class="b" data-a="page:hope">Brancher Hope</button>`}</div>`})
+  reglages: () => feuille({titre: "Réglages", texte: `Tout ce que tu écris ici reste sur cette tablette. Fais une copie de temps en temps : si tu supprimes l'appli, tout part avec elle. Ton journal a sa propre copie, dans ses options.`, haut: `<div class="col" style="gap:10px"><button type="button" class="b" data-a="posemode">Mode posé : ${S.pose ? "oui" : "non"}</button><button type="button" class="b" data-a="copie">Enregistrer une copie</button><label class="b" style="flex-direction:row" tabindex="0">Remettre une copie<input id="remettre" type="file" accept="application/json,.json" style="position:absolute;opacity:0;width:1px;height:1px"></label>${Hope.ok() ? `<button type="button" class="b" data-a="hopemaj">Actualiser Hope</button><button type="button" class="b" data-a="hopeno">Débrancher Hope</button>` : `<button type="button" class="b" data-a="page:hope">Brancher Hope</button>`}</div>`})
 };
 
 /* ---------- mes autres sites, ouverts dans le carnet ---------- */
@@ -248,12 +286,12 @@ function cadre(n){
     if (k === n && !f) { f = document.createElement("iframe"); f.id = "site-" + k; f.title = TITRES[k]; f.src = LIENS[k]; c.append(f); }
     if (f) f.hidden = k !== n; }
 }
-function fermerCadre(){ if (!ouvert) return; ouvert = null; $("#cadre").hidden = true; memo.t = 0; if (Hope.ok()) Hope.cocherRelire(); }
+function fermerCadre(){ if (!ouvert) return; ouvert = null; $("#cadre").hidden = true; memo.t = 0; if (Hope.ok()) Hope.cocherRelire(); routinesFraiches(); }
 function edtFrais(){   // si l'emploi du temps est connecté : il se met à jour sans se montrer
   if (ouvert || !Hope.edtConnecte()) return; const f = $("#site-edt");
   if (f) f.contentWindow.location.reload(); else { cadre("edt"); fermerCadre(); }
 }
-addEventListener("storage", e => { if (e.key !== "emploi-du-temps-v1") return; memo.t = 0; if (!ouvert && !saisie()) rendre(); });
+addEventListener("storage", e => { if (e.key === Routines.cle && !saisie() && !V.rt && !ouvert) rendre(); if (e.key !== "emploi-du-temps-v1") return; memo.t = 0; if (!ouvert && !saisie()) rendre(); });
 
 /* ---------- Mon aube : en plein écran, dans le carnet ---------- */
 let nuit = false;
@@ -262,7 +300,7 @@ function aube(){
   const c = $("#aube"); if (!$("#site-aube")) { const f = document.createElement("iframe"); f.id = "site-aube"; f.title = "Mon aube"; f.allow = "screen-wake-lock; fullscreen; autoplay"; f.src = LIENS.aube; c.append(f); }
   fermer(); fermerCadre(); $("#toast").classList.remove("on"); c.hidden = false; $("#scene").inert = true; teinte(true);
 }
-function fermerAube(){ nuit = false; $("#aube").hidden = true; $("#site-aube")?.remove(); $("#aube-retour").hidden = false; $("#scene").inert = false; teinte(false); aller("accueil"); }
+function fermerAube(){ nuit = false; touche = Date.now(); $("#aube").hidden = true; $("#site-aube")?.remove(); $("#aube-retour").hidden = false; $("#scene").inert = false; teinte(false); aller("accueil"); }
 addEventListener("message", e => {
   if (e.origin !== location.origin || e.source !== $("#site-aube")?.contentWindow) return; const m = e.data?.aube;
   if (m === "pret") $("#aube-retour").hidden = true;
@@ -281,12 +319,49 @@ addEventListener("message", e => { if (e.origin !== location.origin || e.source 
   $("#journal").hidden = true; $("#scene").inert = false; rendre(); });
 const reveilArme = () => { try { const a = JSON.parse(localStorage.getItem("mon-aube-1"))?.arme; return !!a && Date.now() - a.cible < 72e5; } catch { return false; } };
 
+/* ---------- mode posé : après 2 minutes sans toucher, l'essentiel en très grand ---------- */
+let touche = Date.now(), posee = "";
+const calmeEcran = () => $("#journal").hidden && $("#aube").hidden && $("#voile").hidden && !ouvert && !saisie() && !document.hidden;
+const libre = () => calmeEcran() && !["session", "sos", "routine"].includes(V.page) && !(V.page === "routines" && V.rt);
+function rappelDoux(){   // 10 minutes toutes les demi-heures, un seul à la fois
+  const m = min(), J = jour(); if (m < 540 || m >= 1290 || m % 30 >= 10) return "";
+  const repas = [["Matin", 540, 660, "Tu as pris ton petit-déj ?"], ["Midi", 735, 840, "Tu as mangé ce midi ?"], ["Goûter", 960, 1050, "Un petit goûter ?"], ["Soir", 1170, 1290, "Tu as dîné ?"]].find(([k, a, b]) => m >= a && m < b && !J.repas[k]);
+  const l = [(J.ml || 0) < 1500 && "Une gorgée d'eau ?", repas && repas[3], "Lève la tête, étire-toi un peu"].filter(Boolean); return l[Math.floor(m / 30) % l.length];
+}
+function poser(){
+  const m = min(), e = $("#pose"), l = maJournee(), ici = l.find(x => x.d <= m), apres = l.find(x => x.d > m), soir = m >= 1200 || m < 420, d = new Date(), doux = rappelDoux(), cle = [m, doux, ici?.nom, apres?.nom, today()].join("|");
+  if (!e.hidden && cle === posee) return; posee = cle; e.className = soir ? (m >= 1320 || m < 420 ? "soir nuit" : "soir") : "";
+  e.innerHTML = `<div class="p-h">${heure()}</div><div class="p-j">${maj1(d.toLocaleDateString("fr-FR", {weekday: "long", day: "numeric", month: "long"}))}</div>${ici || apres ? `<div class="p-l">${ici ? `<div><span>Maintenant</span><b>${esc(ici.nom)}</b></div>` : ""}${apres ? `<div><span>${ici ? "Ensuite, à" : "À"} ${hh(apres.d)}</span><b>${esc(apres.nom)}</b></div>` : ""}</div>` : `<div class="p-l"><div><b>${soir ? "La journée est finie" : "Rien de prévu, profite"}</b></div></div>`}<div class="p-d">${doux ? etoile("currentColor", 26) + `<span>${doux}</span>` : ""}</div>${soir ? `<button class="b" data-a="posenuit">Bonne nuit</button>` : ""}`;
+  joli(e); if (e.hidden) { e.hidden = false; $("#scene").inert = true; $('meta[name="theme-color"]').content = soir ? "#172728" : "#b4cfca"; document.body.style.background = document.documentElement.style.background = soir ? "#172728" : ""; }
+}
+function lever(){ if ($("#pose").hidden) return; $("#pose").hidden = true; $("#scene").inert = false; teinte(false); touche = Date.now(); rendre(); }
+function surveiller(){
+  if (nuit) return;
+  if (V.page === "routine" && !S.routine && routineDue()?.id !== V.invite) { V.invite = null; aller("accueil"); }
+  if (libre() && Date.now() - touche > 15e3) { const r = routineDue(); if (r) { lever(); V.invite = r.id; aller("routine"); return; } }
+  if (!$("#pose").hidden) { if (!libre() || !S.pose) lever(); else poser(); }
+  else if (S.pose && libre() && Date.now() - touche > 12e4) poser();
+}
+for (const t of ["pointerdown", "keydown", "input"]) document.addEventListener(t, () => { touche = Date.now(); }, true);
+$("#pose").addEventListener("click", e => { if (e.target.closest("[data-a=posenuit]")) { lever(); aube(); } else lever(); e.stopPropagation(); });
+
 /* ---------- gestes ---------- */
 const bascule = (o, k) => { if (o[k]) delete o[k]; else o[k] = 1; };
 const G = {
   page: x => { fermer(); fermerCadre(); aller(x); }, cadre: x => { cadre(x); return false; }, retour: () => { fermerCadre(); }, fermer, autre: () => { V.autre++; }, partir: () => { const l = choses(); if (l.length) partir(l[V.autre % l.length]); },
   gourde: x => { const J = jour(), ml = J.ml || 0, bas = x * 500; J.ml = ml >= bas + 500 ? bas : ml >= bas ? ml + 250 : bas + 250; if (J.ml === 1500) toast("3 gourdes, bravo !"); }, repas: x => bascule(jour().repas, x), soin: x => bascule(jour().soin, x), zone: x => bascule(jour().zones, x),
   humeur: x => { const J = jour(); J.humeur = J.humeur === x ? "" : x; note(); if (J.humeur === "Mal" || J.humeur === "Bof") toast("On y va doucement. Besoin de calme est juste là"); }, nuit: x => { const J = jour(); J.nuit = J.nuit === x ? "" : x; note(); },
+  rvoir: x => { const r = Routines.liste().find(r => r.id === x); if (r) V.rt = {id: r.id, nom: r.nom, heure: r.rappel?.heure || "", jours: r.rappel?.jours || [0, 1, 2, 3, 4, 5, 6], quand: quandDe(r), etapes: r.etapes.map(e => e.emoji + " " + e.nom).join("\n")}; },
+  rnouv: () => { const v = !!Hope.vacances(today()); V.rt = {id: "", nom: "", heure: "", jours: v ? [0, 1, 2, 3, 4, 5, 6] : [0, 1, 2, 3, 4], quand: v ? "vac" : "cours", etapes: ""}; },
+  rquand: x => { V.rt.quand = x; }, rjour: x => { const j = V.rt.jours, n = +x; V.rt.jours = j.includes(n) ? j.filter(k => k !== n) : [...j, n].sort(); }, rferme: () => { V.rt = null; },
+  rsuppr: () => { if (!V.rt.sur) { V.rt.sur = true; return; } const x = V.rt.id; ecrireRoutine(l => l.filter(r => r.id !== x), "Routine supprimée"); return false; },
+  rlancer: x => { const r = Routines.liste().find(r => r.id === x); if (!r?.etapes.length) return; V.rt = V.invite = null; S.routine = {id: r.id, nom: r.nom, etapes: r.etapes.map(e => ({emoji: e.emoji, nom: e.nom})), i: 0, debut: Date.now(), res: [], soir: (r.rappel?.heure ? Routines.mn(r.rappel.heure) : min()) >= 1020}; aller("routine"); },
+  rplus: x => { const J = jour(); (J.rt ||= {})[x] = {plus: Date.now() + 18e5}; V.invite = null; aller("accueil"); toast("Je reviens dans 30 minutes"); },
+  rnon: x => { const J = jour(); (J.rt ||= {})[x] = {non: 1}; V.invite = null; aller("accueil"); toast("Pas grave, on verra demain"); },
+  retape: x => { const s = S.routine, e = s.etapes[s.i]; s.res.push({emoji: e.emoji, nom: e.nom, ms: Date.now() - s.debut, statut: x}); s.i++; s.debut = Date.now();
+    if (s.i >= s.etapes.length) { S.etoiles++; const f = s.res.filter(r => r.statut === "faite").length; Routines.finir({id: s.id, date: new Date().toISOString(), nom: s.nom, faites: f, passees: s.res.length - f, total: s.res.reduce((a, r) => a + r.ms, 0), etapes: s.res}).catch(() => {}); } },
+  rstop: () => { const J = jour(); (J.rt ||= {})[S.routine.id] = {non: 1}; S.routine = null; aller("accueil"); }, rfin: () => { S.routine = null; aller("accueil"); }, rnuit: () => { S.routine = null; garder(); aller("accueil"); aube(); return false; },
+  posemode: () => { S.pose = !S.pose; garder(); veille(); F.reglages(); return false; },
   journal: () => { journal(); return false; }, aube: () => { aube(); return false; }, aubefin: () => { fermerAube(); return false; },
   matinnuit: x => { jour().nuit = x; note(); garder(); F.matin(); return false; }, matineau: () => { const J = jour(); J.ml = J.ml ? 0 : 250; garder(); rendre(); F.matin(); return false; },
   tache: () => { S.tacheNo++; }, tacheok: () => { S.tacheNo++; S.etoiles++; toast("Une étoile de plus !"); },
@@ -320,24 +395,31 @@ document.addEventListener("click", e => {
   if (g(r.join(":")) === false) return;
   garder(); rendre();
 });
+async function ecrireRoutine(f, dit){
+  try { await Routines.changer(f); V.rt = null; document.activeElement?.blur(); rendre(); toast(dit); }
+  catch (e) { if (e.message === "session") edtFrais(); toast(e.message === "session" ? "Je me reconnecte, réessaie dans 5 secondes" : "Pas de réseau : réessaie avec le Wi-Fi"); }
+}
 document.addEventListener("submit", async e => {
   e.preventDefault(); const f = e.target, d = Object.fromEntries([...new FormData(f)].map(([k, v]) => [k, String(v).trim()]));
   if (f.id === "feuille") { if (!feuilleOk) return fermer(); if (d.t === "" || d.n === "") return $("#f-err").textContent = "Écris quelque chose d'abord"; const r = feuilleOk(d); if (typeof r === "string") return $("#f-err").textContent = r; if (r === true) return; fermer(); garder(); return rendre(); }
+  if (f.dataset.f === "routine") { const e = V.rt, et = e.etapes.split("\n").filter(l => l.trim()).slice(0, 30).map(Routines.lireEtape), dit = !e.nom.trim() ? "Donne-lui un nom" : !/^\d\d:\d\d$/.test(e.heure) ? "Choisis une heure" : !et.length ? "Ajoute au moins une étape" : !e.jours.length ? "Choisis au moins un jour" : ""; if (dit) return toast(dit);
+    const x = e.id || Date.now().toString(36), h = Routines.mn(e.heure), fin = Math.min(h + 120, 1439), q = e.quand; S.rquand[x] = q; garder();
+    return ecrireRoutine(l => { const v = l.find(r => r.id === x), vf = v?.rappel?.fin && Routines.mn(v.rappel.fin) > h ? v.rappel.fin : Hope.hhmm(fin), n = {...v, id: x, nom: e.nom.trim(), etapes: et, conclue: true, rappel: {heure: e.heure, fin: vf, jours: e.jours}}; return v ? l.map(r => r.id === x ? n : r) : [...l, n]; }, "Routine enregistrée !"); }
   if (f.dataset.f === "hope") { const b = f.querySelector("button"); b.disabled = true; b.textContent = "J'ouvre…"; const r = await Hope.ouvrir(new FormData(f).get("code"), true); memo.t = 0;
     if (r === "ok") { toast("Hope est branché !"); return rendre(); }
     b.disabled = false; b.textContent = "Brancher"; $("#err-hope").textContent = r === "code" ? "Ce n'est pas le bon code, réessaie." : "Hope ne répond pas. Vérifie le Wi-Fi et réessaie."; return; }
   if (!d.t) return; S.idees.unshift({id: id(), t: d.t}); garder(); rendre(); toast("C'est gardé !");
 });
-document.addEventListener("input", e => { if (e.target.id === "detail") { V.detail = e.target.value; $("#msg").textContent = message(); $("#ouvrir").href = urlIA(); } });
+document.addEventListener("input", e => { const c = e.target.dataset?.rt; if (c && V.rt) { V.rt[c] = e.target.value; return; } if (e.target.id === "detail") { V.detail = e.target.value; $("#msg").textContent = message(); $("#ouvrir").href = urlIA(); } });
 document.addEventListener("change", async e => { if (e.target.id !== "remettre" || !e.target.files[0]) return;
   try { const o = JSON.parse(await e.target.files[0].text()); if (o.v !== 1) throw 0; S = propre(o); garder(); fermer(); rendre(); toast("Ta copie est remise !"); } catch { $("#f-err").textContent = "Ce fichier n'est pas une copie du carnet."; } });
 document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("#voile").hidden) fermer(); });
 document.addEventListener("focusout", () => setTimeout(() => { if (!/INPUT|TEXTAREA/.test(document.activeElement?.tagName)) scrollTo(0, 0); }, 60));
 
 /* ---------- affichage ---------- */
-const NAV = [["accueil", "Accueil", C.miel], ["assistant", "Assistant", C.rose2], ["edt", "Emploi du temps", C.rose2], ["hope", "Hope", C.miel2], ["quotidien", "Quotidien", C.miel2], ["sous", "Mes sous", C.rose2], ["idees", "Idées", C.eau2], ["journal", "Journal"], ["aube", "Mon aube"], ["procreate", "Procreate"]];
+const NAV = [["accueil", "Accueil", C.miel], ["assistant", "Assistant", C.rose2], ["edt", "Emploi du temps", C.rose2], ["hope", "Hope", C.miel2], ["routines", "Routines", C.eau2], ["quotidien", "Quotidien", C.miel2], ["sous", "Mes sous", C.rose2], ["idees", "Idées", C.eau2], ["journal", "Journal"], ["aube", "Mon aube"], ["procreate", "Procreate"]];
 function nav(){
-  const p = V.page === "session" ? "accueil" : V.page; let pret = false; try { pret = localStorage.getItem("mon-carnet-procreate") === "1"; } catch {}
+  const p = V.page === "session" ? "accueil" : V.page === "routine" ? "routines" : V.page; let pret = false; try { pret = localStorage.getItem("mon-carnet-procreate") === "1"; } catch {}
   $("#nav").innerHTML = NAV.map(([n, t, c]) => { const q = `${icone(n)}<span>${t}</span>`;
     if (n === "aube" || n === "journal") return `<button class="o" data-a="${n}">${q}</button>`;
     if (n === "procreate") return pret ? `<a class="o" href="${LIENS.procreate}">${q}</a>` : `<button class="o" data-a="procreate">${q}</button>`;
@@ -355,7 +437,7 @@ function joli(n){ const w = document.createTreeWalker(n, 4); while (w.nextNode()
 function aller(p){ V.page = P[p] ? p : "accueil"; V.sens = 0; t0 = Date.now(); garder(); rendre(); veille(); }
 const heure = () => new Date().toLocaleTimeString("fr-FR", {hour: "2-digit", minute: "2-digit"});
 let t0 = Date.now(), vit = 0, angle = 0, dernier = "";
-function tic(){
+function tic(){ if (V.page === "routine" && S.routine && $("#rchrono")) $("#rchrono").textContent = duree(Date.now() - S.routine.debut);
   const h = $("#heure"); if (h && h.textContent !== heure()) h.textContent = heure();
   const s = S.session; if (V.page === "session" && s) { const r = resteSec(s), n = Math.ceil(r / 60); $("#reste").textContent = s.i >= s.etapes.length ? "Bravo !" : r ? `Encore ${n} min` : "Pause méritée !"; $("#niveau").setAttribute("y", 24 * (1 - r / s.duree)); if (!r && s.fin) { s.fin = 0; s.reste = 0; garder(); toast("C'est l'heure de la pause !"); } }
 }
@@ -368,7 +450,7 @@ function anime(){
   requestAnimationFrame(anime);
 }
 let verrou = null;
-async function veille(){ const v = nuit || V.page === "session" || V.page === "sos"; try { if (v && !verrou && !document.hidden) { verrou = await navigator.wakeLock?.request("screen"); verrou?.addEventListener("release", () => { verrou = null; }); } else if (!v && verrou) await verrou.release(); } catch { verrou = null; } }
+async function veille(){ const v = nuit || S.pose || V.page === "session" || V.page === "sos" || V.page === "routine"; try { if (v && !verrou && !document.hidden) { verrou = await navigator.wakeLock?.request("screen"); verrou?.addEventListener("release", () => { verrou = null; }); } else if (!v && verrou) await verrou.release(); } catch { verrou = null; } }
 function taille(){ const cs = getComputedStyle(document.body), sup = parseFloat(cs.paddingTop) || 0, w = innerWidth, h = innerHeight - sup, k = Math.min(w / 1194, h / 834); $("#scene").style.transform = `translate(${(w - 1194 * k) / 2}px,${sup + (h - 834 * k) / 2}px) scale(${k})`; }
 let derniereMaj = 0;
 async function chargerHope(dire){ const c = Hope.codeGarde(); if (!c) return; const r = await Hope.ouvrir(c, false); derniereMaj = Date.now(); memo.t = 0; if (r === "ok") { if (!saisie()) rendre(); } if (dire) toast(r === "ok" ? "Hope est à jour !" : "Hope ne répond pas, vérifie le Wi-Fi"); }
@@ -377,16 +459,15 @@ const saisie = () => /INPUT|TEXTAREA/.test(document.activeElement?.tagName) || !
 const st = (x, y, k, c) => `<path transform="translate(${x} ${y}) scale(${k})" fill="${c}" d="${SP}"/>`;
 $("#etoiles").innerHTML = st(1160, 300, .92, C.miel2) + st(1040, 6, .83, C.miel2) + st(1016, 806, .67, C.miel2);
 $("#anneaux").innerHTML = [84, 194, 304, 414, 524, 634, 744].map(y => `<rect x="482" y="${y}" width="50" height="13" rx="6.500" fill="${C.miel}"/><rect x="486" y="${y + 3}" width="36" height="3" rx="1.500" fill="#fff" fill-opacity=".75"/>`).join("");
-addEventListener("resize", taille); taille(); rendre(); anime(); chargerHope(); edtFrais(); if (reveilArme()) aube();
+addEventListener("resize", taille); taille(); rendre(); anime(); chargerHope(); edtFrais(); if (S.routine) { if (S.routine.i < S.routine.etapes.length && Date.now() - S.routine.debut < 36e5) aller("routine"); else { S.routine = null; garder(); } } veille(); routinesFraiches(); if (reveilArme()) aube();
 let minute = heure();
-setInterval(() => { if (nuit) return; tic(); if (heure() !== minute) { minute = heure(); if (S.jour.date !== today()) V.j = 0; if (!saisie() && ["accueil", "edt"].includes(V.page)) rendre(); if (Date.now() - derniereMaj > 6e5) chargerHope(); } }, 1000);
-document.addEventListener("visibilitychange", () => { if (document.hidden) return; veille(); if (nuit) return; if (!saisie()) rendre(); if (Date.now() - derniereMaj > 6e4) { chargerHope(); edtFrais(); } });
+setInterval(() => { if (nuit) return; tic(); surveiller(); if (heure() !== minute) { minute = heure(); if (S.jour.date !== today()) V.j = 0; if (!saisie() && ["accueil", "edt"].includes(V.page)) rendre(); if (Date.now() - derniereMaj > 6e5) chargerHope(); if (Date.now() - majR > (Routines.attente() ? 2e4 : 6e5)) routinesFraiches(); } }, 1000);
+document.addEventListener("visibilitychange", () => { if (document.hidden) return; veille(); if (nuit) return; if (!saisie()) rendre(); if (Date.now() - derniereMaj > 6e4) { chargerHope(); edtFrais(); routinesFraiches(); } });
 navigator.storage?.persist?.().catch(() => {});
 /* ---------- mises à jour : le carnet se recharge seul, jamais pendant que tu écris ---------- */
 if ("serviceWorker" in navigator) {
   let nouveau = false; const avait = !!navigator.serviceWorker.controller;
-  const libre = () => $("#journal").hidden && $("#aube").hidden && $("#voile").hidden && !ouvert && !saisie() && V.page !== "session";
-  const essai = () => { if (nouveau && libre()) { nouveau = false; location.reload(); } };
+  const essai = () => { if (nouveau && (libre() || !$("#pose").hidden)) { nouveau = false; location.reload(); } };
   navigator.serviceWorker.addEventListener("controllerchange", () => { if (avait) { nouveau = true; essai(); } });
   navigator.serviceWorker.register("sw.js").then(r => document.addEventListener("visibilitychange", () => { if (!document.hidden) { r.update().catch(() => {}); essai(); } })).catch(() => {});
   setInterval(essai, 5000);
