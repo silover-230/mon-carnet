@@ -178,7 +178,7 @@ function placerLocalement(blocs){
     libre[j] = fen[j].map(([a, b]) => [a, b]);
   }
   libre[tIso] = libre[tIso].map(([a, b]) => [Math.max(a, minute), b]).filter(([a, b]) => b - a >= 10);
-  const cleTri = b => b.pour + b.date + (b.type === "devoir" ? 1 : 0) + (b.ecart ? 1 : 0);
+  const cleTri = b => (b.deplace ? "0" : "1") + b.pour + b.date + (b.type === "devoir" ? 1 : 0) + (b.ecart ? 1 : 0);
   const tri = blocs.slice().sort((x, y) => cleTri(x).localeCompare(cleTri(y)));
   const deborde = {}, finGroupe = {}, joursDv = {};
   for (const b of tri) {
@@ -187,7 +187,8 @@ function placerLocalement(blocs){
     const ordre = [];
     for (let d = new Date(prevu); d >= t; d.setDate(d.getDate() - 1)) ordre.push(iso(d));
     for (let d = new Date(prevu); d.setDate(d.getDate() + 1), d <= dernier;) ordre.push(iso(d));
-    if (b.chaque_jour) {
+    if (b.deplace) { ordre.length = 0; ordre.push(b.date); }   // jour choisi par toi dans Hope : on n'y touche pas
+    else if (b.chaque_jour) {
       ordre.length = 0; ordre.push(b.date);
       if (!(fen[b.date] || []).length && b.date in fen) { b.saute = true; continue; }
     }
@@ -212,6 +213,8 @@ function placerLocalement(blocs){
     let j = b.date < tIso ? tIso : b.date;
     if (j >= b.pour) { b.saute = true; continue; }  // plus de jour avant l'éval / le rendu : rien le jour J
     if (!(fen[j] || []).length) j = ordre.find(x => (fen[x] || []).length) || j;
+    // aucun créneau « Devoirs » ce jour-là (ni ailleurs avant le rendu) : on ne le force pas dans ta journée, il attend dans « À caser »
+    if (!b.deplace && fen[j] && !fen[j].length) { Object.assign(b, {date: j, heure: "", aCaser: true}); continue; }
     if (deborde[j] === undefined) deborde[j] = Math.max(18 * 60, ...(fen[j] || []).map(f => f[1]));
     Object.assign(b, {date: j, heure: hhmm(deborde[j]), en_plus: true}); deborde[j] += b.minutes + 5;
   }
@@ -241,6 +244,11 @@ function tousLesBlocs(){
       out.push({...b, type: b.type || "travail", matiere: e.matiere, pour: e.date, dateEval: e.date});
   for (const b of planifierDevoirs()) if (!(b.id in REG.caches)) out.push(b);
   for (const b of tachesDeLaSemaine()) if (!(b.id in REG.caches)) out.push(b);
+  const tIso = iso(auj());
+  for (const b of out) {   // « Faire autre chose à la place » / « Avancer » dans Hope : le jour que TU as choisi
+    const j = (REG.deplaces || {})[b.id];
+    if (j && j >= tIso && j < b.pour) { b.date = j; b.deplace = true; }
+  }
   placerLocalement(out);
   return out.filter(b => !b.saute).sort((a, b) => (a.date + (a.heure||"")).localeCompare(b.date + (b.heure||"")));
 }
