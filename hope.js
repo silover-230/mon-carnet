@@ -168,6 +168,7 @@ function edtJour(jIso){
   return st ? creneauxLocaux(st, jIso) : (D.edt_jours || {})[jIso] || null;
 }
 const hhmm = m => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+const repos = () => store.get("carnet-repos", null) === iso(auj());
 function placerLocalement(blocs){
   if (!edtLocal() && !D.edt_jours) return blocs; // pas d'emploi du temps du tout : on garde les heures de GitHub
   const t = auj(), tIso = iso(t), maint = new Date(), minute = maint.getHours() * 60 + maint.getMinutes();
@@ -177,6 +178,7 @@ function placerLocalement(blocs){
     fen[j] = (edtJour(j) || []).filter(c => c.type === "v" && c.fin > c.debut).map(c => [c.debut, Math.min(c.fin, 1440)]);
     libre[j] = fen[j].map(([a, b]) => [a, b]);
   }
+  if (repos()) { fen[tIso] = []; libre[tIso] = []; }   // « Pas de devoirs aujourd'hui », touché sur l'accueil
   libre[tIso] = libre[tIso].map(([a, b]) => [Math.max(a, minute), b]).filter(([a, b]) => b - a >= 10);
   const cleTri = b => (b.deplace ? "0" : "1") + b.pour + b.date + (b.type === "devoir" ? 1 : 0) + (b.ecart ? 1 : 0);
   const tri = blocs.slice().sort((x, y) => cleTri(x).localeCompare(cleTri(y)));
@@ -187,6 +189,7 @@ function placerLocalement(blocs){
     const ordre = [];
     for (let d = new Date(prevu); d >= t; d.setDate(d.getDate() - 1)) ordre.push(iso(d));
     for (let d = new Date(prevu); d.setDate(d.getDate() + 1), d <= dernier;) ordre.push(iso(d));
+    if (b.deplace && fen[b.date] && !fen[b.date].length) b.deplace = false;   // plus de créneau « Devoirs » ce jour-là : ça passe avant
     if (b.deplace) { ordre.length = 0; ordre.push(b.date); }   // jour choisi par toi dans Hope : on n'y touche pas
     else if (b.chaque_jour) {
       ordre.length = 0; ordre.push(b.date);
@@ -214,7 +217,7 @@ function placerLocalement(blocs){
     if (j >= b.pour) { b.saute = true; continue; }  // plus de jour avant l'éval / le rendu : rien le jour J
     if (!(fen[j] || []).length) j = ordre.find(x => (fen[x] || []).length) || j;
     // aucun créneau « Devoirs » ce jour-là (ni ailleurs avant le rendu) : on ne le force pas dans ta journée, il attend dans « À caser »
-    if (!b.deplace && fen[j] && !fen[j].length) { Object.assign(b, {date: j, heure: "", aCaser: true}); continue; }
+    if (fen[j] && !fen[j].length) { Object.assign(b, {date: j, heure: "", aCaser: true}); continue; }
     if (deborde[j] === undefined) deborde[j] = Math.max(18 * 60, ...(fen[j] || []).map(f => f[1]));
     Object.assign(b, {date: j, heure: hhmm(deborde[j]), en_plus: true}); deborde[j] += b.minutes + 5;
   }
@@ -275,6 +278,7 @@ return {
   evals: () => D ? evalsVisibles().filter(e => joursAvant(e.date) >= 0).sort((a, b) => a.date.localeCompare(b.date)) : [],
   devoirs: () => D ? devoirsTous().filter(d => !d.eval && !d.fait_ed && joursAvant(d.date) >= 0).sort((a, b) => a.date.localeCompare(b.date)) : [],
   edtJour: j => D || edtLocal() ? edtJour(j) : null,
+  repos, reposer: oui => oui ? store.set("carnet-repos", iso(auj())) : store.del("carnet-repos"),
   edtCoupe: () => { try { return !localStorage.getItem("sb-jwrgbjflioysmttcgudf-auth-token") && !!edtLocal(); } catch { return false; } },   // déconnectée, mais avec son emploi du temps ici
   edtCompte: () => { try { return !!localStorage.getItem("sb-jwrgbjflioysmttcgudf-auth-token"); } catch { return false; } },
   vacances: j => vacancesDu(edtLocal() || {}, j),
