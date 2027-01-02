@@ -268,6 +268,17 @@ return {
   edtJour: j => D || edtLocal() ? edtJour(j) : null,
   edtCompte: () => { try { return !!localStorage.getItem("sb-jwrgbjflioysmttcgudf-auth-token"); } catch { return false; } },
   vacances: j => vacancesDu(edtLocal() || {}, j),
+  /* Jour sans cours : vacances, jour vide, cours manqué, ou aucun cours ce jour-là. (Même règle que aCours() dans Differents.) */
+  sansCours(j){
+    const st = edtLocal(), di = (deIso(j).getDay() + 6) % 7;
+    if (vacancesDu(st || {}, j)) return true;
+    if (!st || !st.weeks || !st.weeks.paire) return di > 4;
+    const k = iso(lundiDe(deIso(j))) + "|" + di;
+    if ((st.videOn || {})[k] || (st.manques || {})[k]) return true;
+    const ecart = Math.round((lundiDe(deIso(j)) - lundiDe(auj())) / (7 * 864e5));
+    let s = st.week === "impaire" ? "impaire" : "paire"; if (Math.abs(ecart) % 2 === 1) s = s === "paire" ? "impaire" : "paire";
+    return !((st.weeks[s] || [])[di] || []).some(c => c && c.k === "c");
+  },
   cocherRelire(){ fait = store.get("hope-fait", {}); REG = regOk(store.get("hope-reglages", null)).t > REG.t ? regOk(store.get("hope-reglages", null)) : REG; },
   estFait, cocher(id, oui){ fait = store.get("hope-fait", {}); if (oui) fait[id] = 1; else delete fait[id]; store.set("hope-fait", fait); },
   commence(){   // coupe les relances du téléphone, comme le bouton « j'ai commencé » de Hope

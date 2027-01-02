@@ -76,7 +76,7 @@ function maJournee(){
   }
   for (const b of hb) out.push({d: enMin(b.heure), f: enMin(b.heure) + b.minutes, nom: b.matiere, bloc: b.id, cle: "b" + b.id});
   for (const r of routinesDu()) { const c = creneauDe(r), d = heureDe(r), f = c ? c.fin : finDe(r);
-    for (let i = out.length; i--;) if (!out[i].bloc && /routine/i.test(out[i].nom) && (c ? out[i].d === c.debut : Math.abs(out[i].d - d) <= 45)) out.splice(i, 1);
+    for (let i = out.length; i--;) if (c && out[i].cle === "c" + c.debut + (c.nom || "")) out.splice(i, 1);
     if (finDe(r) <= m || Routines.faite(r.id, new Date()) || jour().rt?.[r.id]?.non) continue;
     out.push({d, f, nom: r.nom, rt: 1, cle: "r" + r.id}); }
   return out.sort((a, b) => a.d - b.d).slice(0, 3);
@@ -84,20 +84,34 @@ function maJournee(){
 
 /* ---------- routines (partagées avec Differents) ---------- */
 const quandDe = r => r.rappel?.quand || S.rquand[r.id] || Routines.devine(r.nom);
-const planR = l => l.map(r => Routines.planifier(r, quandDe(r), Hope.vacances, Hope.iso));
-/* Si l'emploi du temps du jour a un créneau « Routine… », c'est lui qui donne l'heure ; sinon, l'heure réglée dans la routine. */
-const moment = (nom, h) => /matin/i.test(nom) ? 0 : /soir/i.test(nom) ? 2 : h < 720 ? 0 : h < 1020 ? 1 : 2;
-function creneauDe(r){ const h = Routines.mn(r.rappel.heure), k = moment(r.nom, h);
-  return (Hope.edtJour(today()) || []).filter(c => /routine/i.test(c.nom) && moment(c.nom, c.debut) === k).sort((a, b) => Math.abs(a.debut - h) - Math.abs(b.debut - h))[0] || null; }
+const planR = l => l.map(r => Routines.planifier(r, quandDe(r), Hope.sansCours, Hope.iso));
+/* Si l'emploi du temps du jour a un créneau pour cette routine, c'est lui qui donne l'heure ; sinon, l'heure réglée dans la routine.
+   Un créneau ne sert qu'à UNE routine : « Routine du matin » n'est jamais pris par la routine de préparation. */
+const genreR = n => /pr[ée]par/i.test(n) ? "prep" : /matin/i.test(n) ? "matin" : /soir/i.test(n) ? "soir" : "";
+const moment = (g, h) => g === "matin" ? 0 : g === "soir" ? 2 : h < 720 ? 0 : h < 1020 ? 1 : 2;
+const creneauR = n => /routine/i.test(n) || /^(me |se )?pr[ée]par(er|ation)$/i.test(n.trim());
+function creneauxR(){
+  const cs = (Hope.edtJour(today()) || []).filter(c => c.type !== "d" && creneauR(c.nom)), pris = new Map();
+  const l = routinesJour().sort((a, b) => !genreR(a.nom) - !genreR(b.nom));   // les routines au nom clair choisissent d'abord
+  for (const exact of [true, false]) for (const r of l) { if (pris.has(r.id)) continue;
+    const h = Routines.mn(r.rappel.heure), g = genreR(r.nom);
+    const c = cs.filter(c => { const k = genreR(c.nom); return ![...pris.values()].includes(c) && (exact ? g && g === k : !(g && k) && g !== "prep" && k !== "prep" && moment(g, h) === moment(k, c.debut)); })
+      .sort((a, b) => Math.abs(a.debut - h) - Math.abs(b.debut - h))[0];
+    if (c) pris.set(r.id, c); }
+  return pris;
+}
+const creneauDe = r => creneauxR().get(r.id) || null;
 const heureDe = r => creneauDe(r)?.debut ?? Routines.mn(r.rappel.heure);
 const finDe = r => { const c = creneauDe(r); return c ? Math.max(c.fin, c.debut + 120) : Math.max(r.rappel.fin ? Routines.mn(r.rappel.fin) : 0, Routines.mn(r.rappel.heure) + 30); };
-const routinesDu = () => Routines.liste().filter(r => Routines.prevue(r, quandDe(r), new Date(), Hope.vacances, Hope.iso)).sort((a, b) => heureDe(a) - heureDe(b));
+const routinesJour = () => Routines.liste().filter(r => Routines.prevue(r, quandDe(r), new Date(), Hope.sansCours, Hope.iso));
+const routinesDu = () => routinesJour().sort((a, b) => heureDe(a) - heureDe(b));
 function routineDue(){ const m = min(), t = jour().rt || {};
-  return routinesDu().find(r => m >= heureDe(r) && m <= finDe(r) && !t[r.id]?.non && !(t[r.id]?.plus > Date.now()) && !Routines.faite(r.id, new Date())) || null; }
+  const cs = creneauxR();   // ce qui est dans ton emploi du temps passe avant le reste, et la préparation vient après la routine du matin
+  return routinesDu().sort((a, b) => (genreR(a.nom) === "prep") - (genreR(b.nom) === "prep") || !cs.has(a.id) - !cs.has(b.id)).find(r => m >= heureDe(r) && m <= finDe(r) && !t[r.id]?.non && !(t[r.id]?.plus > Date.now()) && !Routines.faite(r.id, new Date())) || null; }
 let majR = 0;
 async function routinesFraiches(){ if (!Routines.connecte()) return; majR = Date.now();
   try { await Routines.maj(planR); if (V.page !== "routines" || !V.rt) { if (!saisie()) rendre(); } } catch (e) { if (e.message === "session") edtFrais(true); } }
-const QUAND = {cours: "Cours", vac: "Vacances", tout: "Toujours"}, JRS = ["L", "M", "M", "J", "V", "S", "D"];
+const QUAND = {cours: "Cours", vac: "Sans cours", tout: "Toujours"}, JRS = ["L", "M", "M", "J", "V", "S", "D"];
 const duree = ms => { const t = Math.max(0, Math.round(ms / 1000)); return Math.floor(t / 60) + ":" + String(t % 60).padStart(2, "0"); };
 
 /* ---------- pages ---------- */
@@ -156,8 +170,8 @@ P.hope = () => {
 P.routines = () => {
   const l = Routines.liste(), e = V.rt, auj = routinesDu();
   if (!Routines.connecte()) return [tete("routines", "Mes routines", "Les mêmes que dans Differents"), `<section class="boite miel col plein arche">${etoile("#fdf9f1", 150)}<h2 style="padding:0 20px">Une seule connexion</h2><div style="font-size:21px;padding:0 20px">Connecte l'emploi du temps de Hope avec le même compte que Differents. Tes routines arriveront ici toutes seules.</div><button class="b n" data-a="connecter">Me connecter</button></section>`];
-  const vac = Hope.vacances(today());
-  return [tete("routines", "Mes routines", vac ? "Mode vacances" : "Mode cours") + `<div class="col defile plein" style="gap:14px;padding:4px 6px 12px 4px">${l.length ? l.map((r, i) => { const f = Routines.faite(r.id, new Date()), a = auj.some(x => x.id === r.id); return `<button class="boite" style="--c:${[C.miel2, C.rose2, C.eau2][i % 3]};border-radius:30px;padding:16px 18px;display:flex;align-items:center;gap:16px;text-align:left;flex:none;${e?.id === r.id ? "outline:3px solid var(--caramel);outline-offset:-3px" : ""}" data-a="rvoir:${esc(r.id)}"><span style="font-size:36px;width:44px;text-align:center">${esc(r.etapes[0]?.emoji || "✨")}</span><span style="flex:1;min-width:0"><b class="l1" style="display:block;font-size:22px">${esc(r.nom)}</b><span>${r.rappel?.heure ? hh(a ? heureDe(r) : Routines.mn(r.rappel.heure)) : "Sans heure"} · ${QUAND[quandDe(r)]}</span></span><b>${f ? "Faite ✓" : a ? "Aujourd'hui" : ""}</b></button>`; }).join("") : `<div class="grand" style="padding:20px 6px">Pas encore de routine.<br>Crée la première !</div>`}</div><button class="b n" style="flex:none" data-a="rnouv">Nouvelle routine</button>`,
+  const vac = Hope.sansCours(today());
+  return [tete("routines", "Mes routines", vac ? "Jour sans cours" : "Jour de cours") + `<div class="col defile plein" style="gap:14px;padding:4px 6px 12px 4px">${l.length ? l.map((r, i) => { const f = Routines.faite(r.id, new Date()), a = auj.some(x => x.id === r.id); return `<button class="boite" style="--c:${[C.miel2, C.rose2, C.eau2][i % 3]};border-radius:30px;padding:16px 18px;display:flex;align-items:center;gap:16px;text-align:left;flex:none;${e?.id === r.id ? "outline:3px solid var(--caramel);outline-offset:-3px" : ""}" data-a="rvoir:${esc(r.id)}"><span style="font-size:36px;width:44px;text-align:center">${esc(r.etapes[0]?.emoji || "✨")}</span><span style="flex:1;min-width:0"><b class="l1" style="display:block;font-size:22px">${esc(r.nom)}</b><span>${r.rappel?.heure ? hh(a ? heureDe(r) : Routines.mn(r.rappel.heure)) : "Sans heure"} · ${QUAND[quandDe(r)]}</span></span><b>${f ? "Faite ✓" : a ? "Aujourd'hui" : ""}</b></button>`; }).join("") : `<div class="grand" style="padding:20px 6px">Pas encore de routine.<br>Crée la première !</div>`}</div><button class="b n" style="flex:none" data-a="rnouv">Nouvelle routine</button>`,
   e ? `<form data-f="routine" class="boite col plein" style="gap:12px;border-radius:40px"><div class="rang"><input class="champ" name="nom" data-rt="nom" aria-label="Nom de la routine" placeholder="Routine du matin vacances" value="${esc(e.nom)}" maxlength="60" autocomplete="off"><input class="champ" style="width:150px;flex:none" type="time" data-rt="heure" aria-label="Heure" value="${esc(e.heure)}"></div>
     <div class="rang" role="group" aria-label="Quand">${Object.entries(QUAND).map(([k, t]) => pi(t, e.quand === k, "rquand:" + k, C.rose2).replace("<button", '<button type="button"')).join("")}</div>
     <div class="rang" style="gap:6px" role="group" aria-label="Jours">${JRS.map((t, i) => `<button type="button" class="pi ${e.jours.includes(i) ? "on" : ""}" style="--p:${C.eau};padding:0" aria-pressed="${e.jours.includes(i)}" aria-label="${["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"][i]}" data-a="rjour:${i}">${t}</button>`).join("")}</div>
@@ -437,7 +451,7 @@ const G = {
   humeur: x => { const J = jour(); J.humeur = J.humeur === x ? "" : x; note(); if (J.humeur === "Mal" || J.humeur === "Bof") toast("On y va doucement. Besoin de calme est juste là"); }, nuit: x => { const J = jour(); J.nuit = J.nuit === x ? "" : x; note(); },
   connecter: () => { cadre("edt", true); return false; },
   rvoir: x => { const r = Routines.liste().find(r => r.id === x); if (r) V.rt = {id: r.id, nom: r.nom, heure: r.rappel?.heure || "", jours: Routines.voulus(r), quand: quandDe(r), etapes: r.etapes.map(e => e.emoji + " " + e.nom).join("\n")}; },
-  rnouv: () => { const v = !!Hope.vacances(today()); V.rt = {id: "", nom: "", heure: "", jours: v ? [0, 1, 2, 3, 4, 5, 6] : [0, 1, 2, 3, 4], quand: v ? "vac" : "cours", etapes: ""}; },
+  rnouv: () => { const v = Hope.sansCours(today()); V.rt = {id: "", nom: "", heure: "", jours: v ? [0, 1, 2, 3, 4, 5, 6] : [0, 1, 2, 3, 4], quand: v ? "vac" : "cours", etapes: ""}; },
   rquand: x => { V.rt.quand = x; }, rjour: x => { const j = V.rt.jours, n = +x; V.rt.jours = j.includes(n) ? j.filter(k => k !== n) : [...j, n].sort(); }, rferme: () => { V.rt = null; },
   rsuppr: () => { if (!V.rt.sur) { V.rt.sur = true; return; } const x = V.rt.id; ecrireRoutine(l => l.filter(r => r.id !== x), "Routine supprimée"); return false; },
   rlancer: x => { const r = Routines.liste().find(r => r.id === x); if (!r?.etapes.length) return; V.rt = V.invite = null; S.routine = {id: r.id, nom: r.nom, etapes: r.etapes.map(e => ({emoji: e.emoji, nom: e.nom})), i: 0, debut: Date.now(), res: [], soir: (r.rappel?.heure ? Routines.mn(r.rappel.heure) : min()) >= 1020}; aller("routine"); },
