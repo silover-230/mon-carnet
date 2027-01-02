@@ -122,8 +122,8 @@ function planifierDevoirs(){
 }
 
 function edtLocal(){
-  // la copie d'ici ne compte que si l'emploi du temps est connecté à son compte ; sinon on prend celle de Hope
-  try { if (!localStorage.getItem("sb-jwrgbjflioysmttcgudf-auth-token")) return null; const st = JSON.parse(localStorage.getItem("emploi-du-temps-v1")); return st && st.weeks && st.weeks.paire ? st : null; }
+  // la copie d'ici compte si le compte est connecté, ou si elle contient tes modifs (même déconnectée) ; sinon on prend celle de Hope
+  try { if (!["sb-jwrgbjflioysmttcgudf-auth-token", "hope-edt-attente", "hope-edt-historique"].some(k => localStorage.getItem(k))) return null; const st = JSON.parse(localStorage.getItem("emploi-du-temps-v1")); return st && st.weeks && st.weeks.paire ? st : null; }
   catch { return null; }
 }
 const lundiDe = d => { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x; };
@@ -150,7 +150,8 @@ function creneauxLocaux(st, jIso){
   let items, statut = "normal";
   if (meme && (st.videOn || {})[cle] && (st.jourVides || {})[cle]) { items = st.jourVides[cle]; statut = "vide"; }
   else if (meme && (st.manques || {})[cle]) { items = ((st.weeks.manque || [])[di] || []).concat((st.manqueAjouts || {})[cle] || []); statut = "manque"; }
-  else if (vacancesDu(st, jIso) && st.weeks.vac) { items = st.weeks.vac[di] || []; statut = "vacances"; }
+  else if (vacancesDu(st, jIso) && st.weeks.vac && (!st.week || st.week === "paire" || st.week === "impaire")) {   // comme typeDuJour() dans l'onglet de Hope : si « Jour vide » ou « cours manqué » est choisi en haut, c'est lui qui compte
+     items = st.weeks.vac[di] || []; statut = "vacances"; }
   else items = (st.weeks[typeSemaine(st, jIso)] || [])[di] || [];
   if (meme && (statut === "normal" || statut === "vacances")) {   // changements « seulement cette semaine »
     const modifs = st.modifs || {};
@@ -266,6 +267,7 @@ return {
   evals: () => D ? evalsVisibles().filter(e => joursAvant(e.date) >= 0).sort((a, b) => a.date.localeCompare(b.date)) : [],
   devoirs: () => D ? devoirsTous().filter(d => !d.eval && !d.fait_ed && joursAvant(d.date) >= 0).sort((a, b) => a.date.localeCompare(b.date)) : [],
   edtJour: j => D || edtLocal() ? edtJour(j) : null,
+  edtCoupe: () => { try { return !localStorage.getItem("sb-jwrgbjflioysmttcgudf-auth-token") && !!edtLocal(); } catch { return false; } },   // déconnectée, mais avec son emploi du temps ici
   edtCompte: () => { try { return !!localStorage.getItem("sb-jwrgbjflioysmttcgudf-auth-token"); } catch { return false; } },
   vacances: j => vacancesDu(edtLocal() || {}, j),
   /* Jour sans cours : vacances, jour vide, cours manqué, ou aucun cours ce jour-là. (Même règle que aCours() dans Differents.) */

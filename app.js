@@ -123,7 +123,7 @@ P.accueil = () => {
     : Hope.ok() || Hope.edtJour(today()) ? `<div class="grand" style="padding:30px 0">Plus rien de prévu.<br>Profite !</div>`
     : `<div class="boite miel col" style="gap:14px;margin-top:10px"><div class="grand">Branche Hope pour voir ta journée</div><button class="b n" data-a="page:hope">Brancher Hope</button></div>`;
   return [`<div style="display:flex;align-items:center;justify-content:space-between;height:112px;flex:none"><div id="heure" style="font:900 100px/1 Elsie,Georgia,serif;letter-spacing:-2px">${heure()}</div><div style="text-align:right"><div class="t" style="font-size:34px">${maj1(d.toLocaleDateString("fr-FR", {weekday: "long"}))}</div><b style="font-size:20px">${d.toLocaleDateString("fr-FR", {day: "numeric", month: "long"})}</b>${vac ? `<div class="doux">${esc(vac.nom)}</div>` : ""}</div></div>
-    <section class="plein" style="min-height:0"><div style="display:flex;justify-content:space-between;align-items:center"><h2 style="font-size:40px">Ma journée</h2><button class="lien" data-a="reglages">Réglages</button></div><div style="margin-top:12px">${suite}</div></section>
+    <section class="plein" style="min-height:0"><div style="display:flex;justify-content:space-between;align-items:center"><h2 style="font-size:40px">Ma journée</h2><button class="lien" data-a="reglages">Réglages</button></div><div style="margin-top:12px">${suite}</div>${Hope.edtCoupe() ? `<button class="lien" style="margin-top:8px" data-a="connecter">Emploi du temps déconnecté : reconnecter</button>` : ""}</section>
     <div class="rang" style="height:112px;flex:none"><button class="boite x" style="text-align:left;padding:14px 18px;border-radius:30px" data-a="envies"><div>Une envie</div><div class="l2" style="font-size:20px;font-weight:700">${env ? esc(env) : "Ajouter les tiennes"}</div></button>
     </div>`,
   `<section class="boite rose col" style="height:362px;flex:none;justify-content:space-between;border-radius:40px">${etoile("#fdf9f1", 32, "position:absolute;right:30px;top:24px")}<b style="font-size:20px">Juste une chose</b>
@@ -325,8 +325,12 @@ function fermerCadre(){ if (!ouvert) return; ouvert = null; clearInterval(attOng
 let edtT = 0;   // dernière relecture de l'emploi du temps en ligne (le carnet reste allumé longtemps : on relit souvent)
 function edtFrais(relance){   // si le compte est connecté : l'emploi du temps se met à jour sans se montrer
   if (ouvert || !Hope.edtCompte()) return; const f = $("#site-hope");
-  if (!f) siteHope(); else if (relance) f.contentWindow.location.reload(); else f.contentWindow.EmploiDuTemps?.ouvrir();
+  if (!f) { siteHope(); return; }
+  let e = null, ko = false; try { e = f.contentWindow.EmploiDuTemps; ko = !!f.contentDocument.querySelector("#e-statut.ko"); } catch {}
+  // page mal chargée ou synchro coupée (Wi-Fi absent au réveil…) : on la recharge, sinon elle ne se reconnecte jamais. Les modifs en attente sont gardées.
+  if (relance || !e || ko) { if (navigator.onLine) f.src = LIENS.hope; } else e.ouvrir();
 }
+addEventListener("online", () => { edtT = Date.now(); setTimeout(edtFrais, 2000); });
 addEventListener("storage", e => { if (e.key === Routines.cle && !saisie() && !V.rt && !ouvert) rendre(); if (e.key !== "emploi-du-temps-v1") return; memo.t = 0; if (!ouvert && !saisie()) rendre(); });
 
 /* ---------- Mon aube : en plein écran, dans le carnet ---------- */
@@ -581,7 +585,7 @@ if ("serviceWorker" in navigator) {
   let nouveau = false; const avait = !!navigator.serviceWorker.controller;
   const essai = () => { if (nouveau && (libre() || !$("#pose").hidden)) { nouveau = false; location.reload(); } };
   navigator.serviceWorker.addEventListener("controllerchange", () => { if (avait) { nouveau = true; essai(); } });
-  navigator.serviceWorker.register("sw.js").then(r => document.addEventListener("visibilitychange", () => { if (!document.hidden) { r.update().catch(() => {}); essai(); } })).catch(() => {});
+  navigator.serviceWorker.register("sw.js").then(r => { setInterval(() => { if (navigator.onLine) r.update().catch(() => {}); }, 18e5); return r; }).then(r => document.addEventListener("visibilitychange", () => { if (!document.hidden) { r.update().catch(() => {}); essai(); } })).catch(() => {});
   setInterval(essai, 5000);
 }
 })();
